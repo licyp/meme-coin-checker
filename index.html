@@ -13,9 +13,9 @@
 <style>
 /* Layout: search bar, verdict banner with score ring, then a responsive grid of panels (candles + forecast, score, market, momentum, safety checks, holders, entry rules, links). */
 :root{
-  --bg:#000000; --panel:#11161b; --panel2:#161d24; --line:#222d36;
-  --fg:#dbe3e9; --muted:#7f8e9a; --accent:#8fa3ff;
-  --good:#3ddc97; --warn:#f3b94d; --bad:#ff5f5f;
+  --bg:#000000; --panel:#07090b; --panel2:#0c1014; --line:#1a2229;
+  --fg:#dbe3e9; --muted:#7f8e9a; --accent:#6f86ff;
+  --good:#00e676; --warn:#ffb300; --bad:#ff1f3d;
   --font-head:'Space Grotesk',system-ui,sans-serif;
   --font-body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
@@ -32,7 +32,7 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-cont
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .bar input[type=text]{flex:1 1 280px;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:11px 12px;border-radius:6px;font:13px var(--font-mono)}
 input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-button{background:var(--accent);color:#0a0d10;border:0;padding:11px 18px;border-radius:6px;font:700 13px var(--font-head);cursor:pointer}
+button{background:var(--accent);color:#000000;border:0;padding:11px 18px;border-radius:6px;font:700 13px var(--font-head);cursor:pointer}
 button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line);padding:9px 12px;font-weight:500}
 button:disabled{opacity:.5;cursor:wait}
 select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:9px 8px;font:13px var(--font-body)}
@@ -70,9 +70,9 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:1
 .checks li{display:grid;grid-template-columns:54px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .checks li:first-child{border-top:0}
 .tag{font:700 10px var(--font-head);letter-spacing:.08em;text-align:center;padding:3px 0;border-radius:4px;height:fit-content;margin-top:2px}
-.tag.pass{background:rgba(61,220,151,.14);color:var(--good)}
-.tag.warn{background:rgba(243,185,77,.14);color:var(--warn)}
-.tag.fail{background:rgba(255,95,95,.16);color:var(--bad)}
+.tag.pass{background:rgba(0,230,118,.14);color:var(--good)}
+.tag.warn{background:rgba(255,179,0,.14);color:var(--warn)}
+.tag.fail{background:rgba(255,31,61,.16);color:var(--bad)}
 .tag.na{background:var(--panel2);color:var(--muted);letter-spacing:.04em;font-size:9px}
 .safepanel{margin:16px 0 0;padding:14px 16px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 .safepanel .checks li{grid-template-columns:72px 1fr}
@@ -108,7 +108,7 @@ footer{margin-top:22px;color:var(--muted);font-size:12px;max-width:760px}
 .part small{grid-column:2/4;color:var(--muted);font-size:12px}
 .charthead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
 .charthead h2{margin:0}
-#chart{width:100%;height:380px;display:block;background:#070b0f;border-radius:6px;touch-action:pan-y;cursor:grab}
+#chart{width:100%;height:380px;display:block;background:#000000;border-radius:6px;touch-action:pan-y;cursor:grab}
 #chart:active{cursor:grabbing}
 .chartrow{display:grid;grid-template-columns:minmax(0,1fr) 300px 300px;gap:14px;align-items:start}
 .chartcol{min-width:0}
@@ -133,8 +133,8 @@ tr.pend td{color:var(--muted)}
 .res-hit{color:var(--good)} .res-miss{color:var(--bad)} .res-flat,.res-nodata{color:var(--muted)}
 .aibtns{display:flex;gap:8px;margin:8px 0 10px}
 .aibtns button{flex:1;padding:10px 12px;font:700 13px var(--font-head);border:0;border-radius:6px;cursor:pointer}
-.aibtns .aigo{background:#3ddc97;color:#0a0d10}
-.aibtns .aistop{background:#ff5f5f;color:#0a0d10}
+.aibtns .aigo{background:#00e676;color:#000000}
+.aibtns .aistop{background:#ff1f3d;color:#000000}
 .aibtns button[aria-pressed="true"]{outline:2px solid #fff;outline-offset:2px}
 .aireset{margin:0 0 10px;width:100%;font-size:12px;padding:7px 10px}
 .airow{display:flex;gap:8px;margin:0 0 10px}.airow .aireset{flex:1;margin:0;width:auto}
@@ -170,7 +170,7 @@ tr.pend td{color:var(--muted)}
 .mclabel{font:700 12px var(--font-head);letter-spacing:.14em;color:var(--muted);margin-bottom:2px}
 .mcnum{font:600 clamp(40px,9vw,78px)/1 var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:-.03em;overflow-wrap:anywhere}
 .mcnum.up{color:#00ff9d;text-shadow:0 0 24px rgba(0,255,157,.4)}
-.mcnum.down{color:#ff2e63;text-shadow:0 0 24px rgba(255,46,99,.4)}
+.mcnum.down{color:#ff0040;text-shadow:0 0 24px rgba(255,0,64,.4)}
 .mcside{text-align:left;display:grid;gap:4px;font:13px var(--font-mono);margin-top:6px}
 .mcmain{flex:2 1 300px;min-width:0}
 .statcol{flex:1 1 170px;min-width:150px}
@@ -313,7 +313,7 @@ function fcAt(g,k,H){
 }
 
 /* ---------- checks ---------- */
-const UP='#00ff9d',DN='#ff2e63',FLATC='#9aa7b2';
+const UP='#00ff9d',DN='#ff0040',FLATC='#9aa7b2';
 let hoverX=null,geo=null,drag=null,pinch=null;
 const ptrs=new Map(),view={n:60,endT:null};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -390,7 +390,7 @@ function bindChart(cv){
 /* Each time you type in the prediction box gets its own call. A call is made once, from the data at that moment, and
    never changes. When its timer ends it is scored against the real price, written to the log, and only then is the
    next call made, so every timer restarts with every new call. */
-const HZ_MIN=5,HZ_MAX=600,HC=['#8fa3ff','#c58fff','#6fd3e8'];
+const HZ_MIN=5,HZ_MAX=600,HC=['#6f86ff','#c58fff','#6fd3e8'];
 let hzText=store('mcc_hz'),horizons=[];
 const fmtH=s=>s<60?s+'s':s%60===0?(s/60)+'m':s+'s';
 function parseHz(t){
@@ -856,7 +856,7 @@ function drawChart(){
   x.textAlign='left';x.lineWidth=1;
   for(let n=0;n<=4;n++){
     const v=lo+(hi-lo)*n/4,y=Math.round(Y(v))+0.5;
-    x.strokeStyle='#18212a';x.beginPath();x.moveTo(padL,y);x.lineTo(W-padR,y);x.stroke();
+    x.strokeStyle='#0f151a';x.beginPath();x.moveTo(padL,y);x.lineTo(W-padR,y);x.stroke();
     x.fillStyle='#7f8e9a';x.fillText(axisFmt(v,stepV,mc),W-padR+6,y+4);
   }
   x.fillStyle='#7f8e9a';x.fillText(mc?'MARKET CAP':'PRICE',W-padR+6,11);
@@ -877,10 +877,10 @@ function drawChart(){
     if(forming){x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=1.5;x.strokeRect(cx-bw/2+.75,y1+.75,bw-1.5,Math.max(1,bh-1.5));x.lineWidth=1}
   });
   if(vw.live){
-    const lc=real[real.length-1],ly=Math.round(Y(lc.c*M))+0.5,lcol=lc.c>lc.o?UP:lc.c<lc.o?DN:'#8fa3ff';
+    const lc=real[real.length-1],ly=Math.round(Y(lc.c*M))+0.5,lcol=lc.c>lc.o?UP:lc.c<lc.o?DN:'#6f86ff';
     x.setLineDash([4,4]);x.strokeStyle=lcol;x.beginPath();x.moveTo(padL,ly);x.lineTo(W-padR,ly);x.stroke();x.setLineDash([]);
     x.fillStyle=lcol;x.fillRect(W-padR+2,ly-9,padR-4,18);
-    x.fillStyle='#0a0d10';x.fillText(axisFmt(lc.c*M,stepV/10,mc),W-padR+6,ly+4);
+    x.fillStyle='#000000';x.fillText(axisFmt(lc.c*M,stepV/10,mc),W-padR+6,ly+4);
     /* Locked calls: drawn from the call as it was made, so the lines do not move while the timer runs. */
     x.save();x.beginPath();x.rect(padL,padT,W-padR-padL,bot-padT);x.clip();
     calls.forEach(({hz,pd},ci)=>{
@@ -910,7 +910,7 @@ function drawChart(){
       const lines=[clock(c.t)+' · '+(c.b+c.s)+' trades · '+c.n+' ticks','O '+f(c.o),'H '+f(c.h),'L '+f(c.l),'C '+f(c.c)];
       if(hasVol)lines.push('Vol '+usd(c.v)+' · '+c.b+' buy / '+c.s+' sell');
       const bw2=190,bh2=lines.length*15+8,bx=(idx-vw.first)<vw.n/2?W-padR-bw2-8:padL+8;
-      x.fillStyle='rgba(10,13,16,.92)';x.fillRect(bx,padT+4,bw2,bh2);x.strokeStyle='#222d36';x.strokeRect(bx+.5,padT+4.5,bw2,bh2);
+      x.fillStyle='rgba(0,0,0,.92)';x.fillRect(bx,padT+4,bw2,bh2);x.strokeStyle='#1a2229';x.strokeRect(bx+.5,padT+4.5,bw2,bh2);
       x.fillStyle='#dbe3e9';x.textAlign='left';lines.forEach((t,i)=>x.fillText(t,bx+8,padT+4+16+i*15-2));
     }
   }
@@ -1415,7 +1415,7 @@ function updateHead(){
   $('#mcLabel').textContent='MARKET CAP (price × on-chain supply)';
   $('#mcDelta').innerHTML=[['30S',30],['1M',60],['5M',300]].map(([l,s])=>{const d=change(c,s);return l+' '+(d==null?'<span class="flat">…</span>':pct(d,2))}).join(' · ');
   const lt=c.lastTradeAt||c.lastAt,sec=lt?(Date.now()-lt)/1000:null;
-  $('#feed').innerHTML=`<span style="color:${c.open?'#00ff9d':'#ff2e63'}">●</span> ${c.open?'Helius on-chain stream':'reconnecting…'} · last trade ${sec==null?'—':sec.toFixed(1)+'s'} ago`;
+  $('#feed').innerHTML=`<span style="color:${c.open?'#00ff9d':'#ff0040'}">●</span> ${c.open?'Helius on-chain stream':'reconnecting…'} · last trade ${sec==null?'—':sec.toFixed(1)+'s'} ago`;
   updateStats(c);
 }
 let _statsAt=0;
@@ -1451,7 +1451,7 @@ function gaugeSvg(s){
   const W=168,cx=84,cy=84,R=70,pt=v=>{const a=Math.PI*(1-v/100);return[cx+R*Math.cos(a),cy-R*Math.sin(a)]};
   const arc=(a,b,col)=>{const[x1,y1]=pt(a),[x2,y2]=pt(b);return`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="${col}" stroke-width="12" fill="none"/>`};
   const[nx,ny]=pt(s);
-  return`<svg class="gauge" viewBox="0 0 ${W} 96" role="img" aria-label="Rug-pull risk ${s} out of 100">${arc(0,25,'#3ddc97')}${arc(25,45,'#a6d96a')}${arc(45,65,'#f3b94d')}${arc(65,80,'#ff8a4d')}${arc(80,100,'#ff5f5f')}<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#dbe3e9" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="#dbe3e9"/><text x="6" y="94" fill="#7f8e9a" font-size="10">0</text><text x="${W-22}" y="94" fill="#7f8e9a" font-size="10">100</text></svg>`;
+  return`<svg class="gauge" viewBox="0 0 ${W} 96" role="img" aria-label="Rug-pull risk ${s} out of 100">${arc(0,25,'#00e676')}${arc(25,45,'#76ff03')}${arc(45,65,'#ffb300')}${arc(65,80,'#ff6d00')}${arc(80,100,'#ff1f3d')}<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#dbe3e9" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="#dbe3e9"/><text x="6" y="94" fill="#7f8e9a" font-size="10">0</text><text x="${W-22}" y="94" fill="#7f8e9a" font-size="10">100</text></svg>`;
 }
 
 function safeTag(k){return k==='pass'?'PASS':k==='warn'?'WARN':k==='fail'?'FAIL':'UNKNOWN'}
