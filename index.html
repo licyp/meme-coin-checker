@@ -30,6 +30,18 @@ h2{font:700 12px var(--font-head);letter-spacing:.12em;text-transform:uppercase;
 header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:18px 0 12px}
 .sub{color:var(--muted);font-size:12px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.tabs{display:flex;margin:8px 0 0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.tabs .tab{flex:1;background:transparent;color:var(--muted);border:0;border-radius:0;padding:11px 16px;font:700 13px var(--font-head);letter-spacing:.08em;text-transform:uppercase}
+.tabs .tab+.tab{border-left:1px solid var(--line)}
+.tabs .tab.on{background:var(--panel2);color:var(--fg)}
+body.tab-paper .predcol,body.tab-paper .safepanel,body.tab-paper .statcol-liq,body.tab-paper .charthelp{display:none !important}
+body.tab-paper .chartrow{grid-template-columns:1fr}
+body.tab-paper #paperPane{display:block}
+#paperPane{display:none;margin-top:16px;padding:14px 16px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+#paperPane .ptgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
+@media (max-width:600px){#paperPane .ptgrid{grid-template-columns:1fr}}
+#ptMsg{min-height:1.2em;margin:6px 0 8px;color:var(--warn);font-size:13px}
+.res-rugged{color:var(--bad)}
 .bar input[type=text]{flex:1 1 280px;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:11px 12px;border-radius:6px;font:13px var(--font-mono)}
 input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 button{background:var(--accent);color:#000000;border:0;padding:11px 18px;border-radius:6px;font:700 13px var(--font-head);cursor:pointer}
@@ -195,6 +207,10 @@ tr.pend td{color:var(--muted)}
     <label class="chk"><input id="auto" type="checkbox" checked> Live</label>
     <label class="chk">Helius <input id="rpc" type="text" placeholder="API key or wss:// URL" autocomplete="off" spellcheck="false" style="width:190px"></label>
     <label class="chk">Candle <select id="every" aria-label="Candle size"><option value="1">1s</option><option value="5" selected>5s</option><option value="10">10s</option><option value="30">30s</option><option value="60">1m</option></select></label>
+  </div>
+  <div class="tabs" id="tabs" role="tablist">
+    <button type="button" class="tab on" id="tabAnal" role="tab" aria-selected="true">Analytics</button>
+    <button type="button" class="tab" id="tabPaper" role="tab" aria-selected="false">Paper trade</button>
   </div>
   <div id="status"></div>
   <div id="out"><div class="empty"><b>Paste a mint address to start</b>Needs your free Helius key in the box above. Candles only draw for seconds that had a trade, like FOMO.</div></div>
@@ -636,8 +652,20 @@ async function aiHolderTick(c){
   }catch(e){}
   c.holdBusy=false;
 }
+function aiCloseRugged(){
+  if(!cur)return;
+  const st=aiState(cur.key);let changed=false;
+  aiH(st).forEach(H=>{
+    const row=aiSt(cur.key,H),pd=row.pending;
+    if(pd&&pd.call){row.items.unshift({...pd,res:'rugged'});if(row.items.length>200)row.items.length=200;row.pending=null;changed=true}
+    else if(pd){row.pending=null;changed=true}
+    if(row.ncFrom){row.ncFrom=0;changed=true}
+  });
+  if(changed)aiSave(st,cur.key);
+}
 function aiTick(){
   if(!cur)return;
+  if(isRugged(cur)){aiCloseRugged();renderAi();return}
   const st=aiState(cur.key),now=Date.now();let changed=false,scored=false;
   aiH(st).forEach(H=>{
     const row=aiSt(cur.key,H),pd=row.pending;
@@ -679,6 +707,7 @@ function aiTick(){
 }
 function aiCard(H,row,on){
   const pd=row.pending,head=`<div class="ph"><span class="hzl">NEXT ${esc(fmtH(H).toUpperCase())}</span><span class="cd" data-aicd>…</span></div>`;
+  if(cur&&isRugged(cur))return `<div class="pcard" data-aihz="${H}">${head}<div class="bigpred down">RUGGED</div><div class="sub">Liquidity pulled. This is not scored in the hit rate.</div></div>`;
   if(!on)return `<div class="pcard" data-aihz="${H}">${head}<div class="sub">Press GO to start. It only learns and predicts while GO is on, and it remembers this coin on this phone.</div></div>`;
   if(!pd)return `<div class="pcard" data-aihz="${H}">${head}<div class="sub">Waiting for about 20 seconds of live trades and prices…</div></div>`;
   if(!pd.call)return `<div class="pcard" data-aihz="${H}">${head}<div class="bigpred flat">NO CALL</div><div class="sub">${(pd.pUp*100).toFixed(0)}% chance up · not locked · will switch as soon as it's over 60% or under 40%</div></div>`;
@@ -691,6 +720,7 @@ function tickAi(){
   document.querySelectorAll('#aiCards .pcard').forEach(card=>{
     const H=Number(card.dataset.aihz),pd=aiSt(cur.key,H).pending;
     const cd=card.querySelector('[data-aicd]'),bar=card.querySelector('[data-aibar]');
+    if(cur&&isRugged(cur)){if(cd)cd.textContent='rugged';return}
     if(!st.on){if(cd)cd.textContent='stopped';return}
     if(!pd){if(cd)cd.textContent='waiting';return}
     if(!pd.call){if(cd)cd.textContent='watching';return}
@@ -707,12 +737,13 @@ function renderAi(){
   const cards=$('#aiCards'),t=$('#aiLog'),s=$('#aiStats');if(!cards||!t||!s||!cur)return;
   const st=aiState(cur.key);
   cards.innerHTML=aiH(st).map(H=>aiCard(H,aiSt(cur.key,H),st.on)).join('');
-  const RT={hit:'HIT',miss:'MISS',flat:'FLAT',nodata:'NO DATA',nocall:'NO CALL'};
+  const RT={hit:'HIT',miss:'MISS',flat:'FLAT',nodata:'NO DATA',nocall:'NO CALL',rugged:'RUGGED'};
   const all=[];Object.keys(st.byH).forEach(k=>st.byH[k].items.forEach(it=>all.push(it)));
   all.sort((a,b)=>(b.t+(b.call?b.H*1000:b.dur||0))-(a.t+(a.call?a.H*1000:a.dur||0)));
   let h='<tr><th>Time</th><th>Window</th><th>Predicted</th><th>Actual</th><th></th></tr>',pend=0;
   aiH(st).forEach(H=>{const pd=aiSt(cur.key,H).pending;if(pd&&pd.call){pend++;h+=`<tr class="pend"><td>${clock(pd.t)}</td><td>${esc(fmtH(H))}</td><td>${pcell(pd.pred)} (${(pd.pUp*100).toFixed(0)}%)</td><td>…</td><td>…</td></tr>`}});
   all.slice(0,60).forEach(it=>{
+    if(it.res==='rugged'){h+=`<tr><td>${clock(it.t)}</td><td>${esc(fmtH(it.H))}</td><td>${it.call?pcell(it.pred)+' ('+(it.pUp*100).toFixed(0)+'%)':'—'}</td><td>—</td><td class="res-rugged">RUGGED</td></tr>`;return}
     if(!it.call){h+=`<tr><td>${clock(it.t)}</td><td>${esc(fmtH(it.H))}</td><td>NO CALL</td><td>lasted ${esc(fmtH(Math.max(1,Math.round((it.dur||0)/1000))))}</td><td class="res-nocall">NO CALL</td></tr>`;return}
     h+=`<tr><td>${clock(it.t)}</td><td>${esc(fmtH(it.H))}</td><td>${pcell(it.pred)} (${(it.pUp*100).toFixed(0)}%)</td><td>${it.res==='nodata'?'—':pcell(it.act)}</td><td class="res-${it.res}">${RT[it.res]}</td></tr>`;
   });
@@ -743,7 +774,7 @@ function aiLogCsv(){
   const head=['time','window (seconds)','call','confidence %','predicted %','actual %','result'];
   const rows=all.map(it=>{
     const call=it.call?(it.dir>0?'UP':it.dir<0?'DOWN':(it.pred>0?'UP':it.pred<0?'DOWN':'UP')):'NO CALL';
-    const res=it.res==='hit'?'HIT':it.res==='miss'?'MISS':it.res==='nocall'?'NO CALL':it.res==='nodata'?'NO DATA':it.res==='flat'?'FLAT':(it.res||'');
+    const res=it.res==='hit'?'HIT':it.res==='miss'?'MISS':it.res==='nocall'?'NO CALL':it.res==='nodata'?'NO DATA':it.res==='flat'?'FLAT':it.res==='rugged'?'RUGGED':(it.res||'');
     const t=new Date(it.t),pad=n=>String(n).padStart(2,'0');
     const time=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+' '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
     const num=v=>v==null||v===''||Number.isNaN(v)?'':(+v).toFixed(2);
@@ -848,6 +879,8 @@ function drawChart(){
   if(vw.live)calls.forEach(({hz,pd})=>{
     if(TX(pd.t+hz*1000)<=W-padR){hi=Math.max(hi,pd.p0*Math.exp(pd.expL+pd.sdL)*M);lo=Math.min(lo,pd.p0*Math.exp(pd.expL-pd.sdL)*M)}
   });
+  const ent=ptEntry();
+  if(ent){hi=Math.max(hi,ent.entryPx*M);lo=Math.min(lo,ent.entryPx*M)}
   if(hi===lo){hi*=1.005;lo*=0.995}
   const padV=(hi-lo)*0.08;hi+=padV;lo-=padV;
   geo={cs,slot,first:vw.first,end:vw.end,n:vw.n,live:vw.live,FS};
@@ -898,6 +931,13 @@ function drawChart(){
       if(x1<=W-padR){x.beginPath();x.arc(x1,cy(pd.tgt*M),3.5,0,6.2832);x.fill();x.textAlign='center';x.fillText(fmtH(hz),Math.min(x1,W-padR-14),Math.max(padT+10,cy(pd.tgt*M)-8))}
     });
     x.restore();
+  }
+  if(ent){
+    const ly=Math.round(cy(ent.entryPx*M))+0.5;
+    x.save();x.setLineDash([6,4]);x.strokeStyle='#8b9196';x.lineWidth=1.5;
+    x.beginPath();x.moveTo(padL,ly);x.lineTo(W-padR,ly);x.stroke();x.setLineDash([]);
+    x.fillStyle='#8b9196';x.font='700 11px "Space Grotesk",system-ui,sans-serif';x.textAlign='left';
+    x.fillText('Entry',padL+6,ly>padT+14?ly-6:ly+14);x.restore();
   }
   x.fillStyle='#7f8e9a';x.textAlign='center';
   const step=Math.max(1,Math.round(vw.n/5));
@@ -1440,7 +1480,7 @@ function updateStats(c,force){
     const seedTxt=sd&&sd.total&&!sd.ok?` · backfilling ${sd.done}/${sd.total}`:sd&&sd.note?` · ${sd.note}`:'';
     ve.innerHTML=row('5M',300000,'m5')+row('1H',3600000,'h1')+row('24H',86400000,'h24')+`<div class="sub vnote">Exact = every trade in every tracked pool, fetched one by one${esc(seedTxt)}${c.missAt?' · some trades could not be fetched':''}</div>`;
   }
-  const was=c.ruggedLive,r=rugScore(c);if(c.ruggedLive&&!was)renderSafe();
+  const was=c.ruggedLive,r=rugScore(c);if(c.ruggedLive&&!was){renderSafe();aiCloseRugged();renderAi()}
   const rg=$('#rugGauge');
   if(rg){rg.innerHTML=gaugeSvg(r.score);
     const cls=r.rugged||r.score>=60?'bad':r.score>=35?'warn':'good',lbl=r.rugged?'RUGGED':r.score>=80?'EXTREME':r.score>=60?'HIGH':r.score>=40?'ELEVATED':r.score>=25?'LOW':'VERY LOW';
@@ -1565,11 +1605,122 @@ async function safeKick(c){
   try{await Promise.all([safeRug(c),safeJup(c)])}finally{c.safeBusy=false}
   if(c===cur)renderSafe();
 }
+let gbpPerUsd=0.79;
+function gbp(n){n=num(n);if(n==null)return '—';const v=n*gbpPerUsd,sign=v<0?'−':'';const a=Math.abs(v);if(a>=1e6)return sign+'£'+(a/1e6).toFixed(2)+'M';if(a>=10000)return sign+'£'+a.toFixed(0);return sign+'£'+a.toFixed(2)}
+async function loadGbp(){
+  const c=store('mcc_gbp');
+  if(c&&c.n>0&&Date.now()-(c.at||0)<12*3600*1000){gbpPerUsd=c.n;return}
+  const save=n=>{if(n>0){gbpPerUsd=n;store('mcc_gbp',{n,at:Date.now()})}};
+  try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d&&d.rates&&d.rates.GBP)return save(+d.rates.GBP)}catch(e){}
+  try{const d=await(await fetch('https://api.frankfurter.app/latest?from=USD&to=GBP')).json();if(d&&d.rates&&d.rates.GBP)return save(+d.rates.GBP)}catch(e){}
+}
+function ptLoad(){const d=store('mcc_paper')||{};const start=d.start>0?+d.start:100;return{start,cash:d.cash!=null?+d.cash:start,pos:d.pos&&typeof d.pos==='object'?d.pos:{},log:Array.isArray(d.log)?d.log:[]}}
+let pt=ptLoad();
+function ptSave(){store('mcc_paper',{start:pt.start,cash:+(+pt.cash).toFixed(6),pos:pt.pos,log:(pt.log||[]).slice(0,300)})}
+function ptFee(){const p=cur&&cur.safeJup&&cur.safeJup.pct;if(p>0&&p<=100)return Math.min(0.25,Math.max(0,(1-p/100)/2));return 0.015}
+function ptEntry(){if(!cur||!pt.pos)return null;const p=pt.pos[cur.mint];return(p&&p.tokens>0&&p.entryPx>0)?p:null}
+function ptPosVal(c,p){if(!p||!(p.tokens>0))return 0;const raw=p.tokens*(c.lastPx||0);if(isRugged(c))return Math.min(raw,Math.max(0,mainLiq(c)||0));return raw}
+function ptMsg(t){const el=$('#ptMsg');if(el)el.textContent=t||''}
+function tokFmt(n){if(!(n>0))return '0';if(n>=1e6)return Number(n).toExponential(2);if(n>=1000)return n.toFixed(2);if(n>=1)return n.toFixed(4);return Number(n).toPrecision(4)}
+function ptRealized(){return (pt.log||[]).reduce((s,x)=>s+(+x.pnl||0),0)}
+function updatePtLive(){
+  const cash=$('#ptCash');if(!cash)return;
+  cash.textContent=(+pt.cash).toFixed(2)+' USDC';
+  const g=$('#ptCashGbp');if(g)g.textContent=gbp(pt.cash);
+  const pos=cur&&pt.pos[cur.mint],box=$('#ptPos');
+  if(box){
+    if(!pos||!(pos.tokens>0))box.innerHTML='No open position.';
+    else{
+      const val=ptPosVal(cur,pos),pnl=val-pos.cost,pct=pos.cost>0?pnl/pos.cost*100:0;
+      const cls=pnl>0?'up':pnl<0?'down':'flat';
+      box.innerHTML=`Holding <b>${esc(tokFmt(pos.tokens))}</b> tokens · now worth <b>${esc(usd(val))}</b> (${esc(gbp(val))}) · <span class="${cls}">P&L ${esc(gbp(pnl))} (${pct>=0?'+':''}${pct.toFixed(1)}%)</span>${isRugged(cur)?' · valued at what the pool can pay':''}`;
+    }
+  }
+  const open=(()=>{const p=cur&&pt.pos[cur.mint];return p?ptPosVal(cur,p)-p.cost:0})();
+  const s=$('#ptPnl');if(s)s.textContent='Realised P&L '+gbp(ptRealized())+' · open '+gbp(open)+' · starting '+Number(pt.start).toFixed(2)+' USDC ('+gbp(pt.start)+')';
+  const fee=ptFee(),el=$('#ptFee');if(el)el.textContent='About '+(fee*100).toFixed(1)+'% fee and slippage is taken off each trade.';
+  const sell=$('#ptSell');if(sell)sell.disabled=!ptEntry();
+  const buy=$('#ptBuy');if(buy)buy.disabled=!(cur&&cur.lastPx>0)||isRugged(cur);
+}
+function renderPt(){
+  if(!$('#ptCash'))return;
+  updatePtLive();
+  const t=$('#ptLog');if(!t)return;
+  let h='<tr><th>Time</th><th></th><th>Amount</th><th>Price</th><th>Market cap</th><th>P&L</th></tr>';
+  (pt.log||[]).slice().reverse().slice(0,80).forEach(it=>{
+    const pnl=it.pnl==null||it.pnl===''?'—':gbp(it.pnl);
+    h+=`<tr><td>${clock(it.t)}</td><td>${it.side==='buy'?'BUY':'SELL'}</td><td>${Number(it.amt).toFixed(2)} USDC</td><td>${price(it.px)}</td><td>${usd(it.mc)}</td><td class="${it.pnl>0?'up':it.pnl<0?'down':'flat'}">${pnl}</td></tr>`;
+  });
+  if(!(pt.log||[]).length)h+='<tr><td colspan="6" class="sub">Nothing logged yet.</td></tr>';
+  t.innerHTML=h;
+}
+function ptBuy(){
+  if(!cur)return ptMsg('Load a coin first.');
+  if(isRugged(cur))return ptMsg('This coin looks rugged, so buying is off.');
+  if(!(cur.lastPx>0))return ptMsg('No live price yet.');
+  const amt=Number((($('#ptAmt')&&$('#ptAmt').value)||'').replace(/[^0-9.]/g,''));
+  if(!(amt>0))return ptMsg('Type how much USDC to spend.');
+  if(amt>pt.cash+1e-9)return ptMsg('Not enough USDC in the paper balance.');
+  const fee=ptFee(),spent=Math.min(amt,pt.cash),tokens=spent*(1-fee)/cur.lastPx;
+  if(!(tokens>0))return ptMsg('Amount is too small.');
+  const prev=pt.pos[cur.mint],now=Date.now(),px=cur.lastPx,mc=px*(cur.supply||0);
+  const pos=prev&&prev.tokens>0?{tokens:prev.tokens+tokens,cost:prev.cost+spent,entryPx:(prev.tokens*prev.entryPx+tokens*px)/(prev.tokens+tokens),t:prev.t}:{tokens,cost:spent,entryPx:px,t:now};
+  pt.pos[cur.mint]=pos;pt.cash-=spent;
+  pt.log.push({t:now,side:'buy',mint:cur.mint,sym:(cur.pair.baseToken&&cur.pair.baseToken.symbol)||'',amt:spent,tokens,px,mc,pnl:null,fee});
+  ptSave();ptMsg('');renderPt();drawChart();
+}
+function ptSell(){
+  if(!cur)return ptMsg('Load a coin first.');
+  const pos=pt.pos[cur.mint];
+  if(!pos||!(pos.tokens>0))return ptMsg('You have no position to sell.');
+  const fee=ptFee(),val=ptPosVal(cur,pos),proceeds=val*(1-fee),pnl=proceeds-pos.cost,px=pos.tokens>0?val/pos.tokens:(cur.lastPx||0),mc=(cur.lastPx||0)*(cur.supply||0);
+  pt.cash+=proceeds;delete pt.pos[cur.mint];
+  pt.log.push({t:Date.now(),side:'sell',mint:cur.mint,sym:(cur.pair.baseToken&&cur.pair.baseToken.symbol)||'',amt:proceeds,tokens:pos.tokens,px,mc,pnl,fee});
+  ptSave();ptMsg('');renderPt();drawChart();
+}
+function ptReset(){
+  if(!confirm('Reset the paper balance, open positions and trade log on this device?'))return;
+  pt.cash=pt.start;pt.pos={};pt.log=[];ptSave();ptMsg('Paper trader reset.');renderPt();drawChart();
+}
+function ptExport(){
+  if(!pt.log.length){alert('Nothing to export yet');return}
+  const pad=n=>String(n).padStart(2,'0');
+  const head=['time','side','symbol','amount USDC','tokens','price','market cap','profit or loss USDC','fee %'];
+  const rows=pt.log.map(it=>{
+    const t=new Date(it.t),time=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+' '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
+    return [time,it.side,(it.sym||''),Number(it.amt).toFixed(4),it.tokens,it.px,it.mc,it.pnl==null||it.pnl===''?'':Number(it.pnl).toFixed(4),it.fee==null?'':(it.fee*100).toFixed(2)].join(',');
+  });
+  const day=new Date(),name='paper-'+((cur&&cur.pair&&cur.pair.baseToken&&cur.pair.baseToken.symbol)||'trades')+'-'+day.getFullYear()+'-'+pad(day.getMonth()+1)+'-'+pad(day.getDate())+'.csv';
+  aiDownloadFile(name,head.join(',')+'\n'+rows.join('\n')+'\n');
+}
+function bindPt(){
+  const b=$('#ptBuy'),s=$('#ptSell'),r=$('#ptReset'),e=$('#ptExport'),st=$('#ptStart');
+  if(b)b.onclick=ptBuy;if(s)s.onclick=ptSell;if(r)r.onclick=ptReset;if(e)e.onclick=ptExport;
+  if(st){st.value=String(pt.start);st.onchange=()=>{const n=Number(String(st.value).replace(/[^0-9.]/g,''));if(n>0){pt.start=n;ptSave();renderPt()}else st.value=String(pt.start)}}
+  renderPt();
+}
+let uiTab=store('mcc_tab')||'anal';
+function showTab(name){
+  uiTab=name==='paper'?'paper':'anal';
+  store('mcc_tab',uiTab);
+  document.body.classList.toggle('tab-paper',uiTab==='paper');
+  const a=$('#tabAnal'),p=$('#tabPaper');
+  if(a){a.classList.toggle('on',uiTab!=='paper');a.setAttribute('aria-selected',uiTab!=='paper'?'true':'false')}
+  if(p){p.classList.toggle('on',uiTab==='paper');p.setAttribute('aria-selected',uiTab==='paper'?'true':'false')}
+  if(uiTab==='paper')renderPt();
+  if(cur)requestAnimationFrame(drawChart);
+}
+function bindTabs(){
+  const a=$('#tabAnal'),p=$('#tabPaper');
+  if(a)a.onclick=()=>showTab('anal');
+  if(p)p.onclick=()=>showTab('paper');
+  showTab(uiTab);
+}
 function render(){
   if(!cur)return;
   const opts=[1,5,10,30,60].map(v=>`<option value="${v}">${v===60?'1m':v+'s'}</option>`).join('');
   $('#out').innerHTML=`<div class="tokhead"><span class="sym">${esc(cur.pair.baseToken.symbol)}</span><span>${esc(cur.pair.baseToken.name)}</span><span class="small-tag">${esc([...new Set(cur.pools.map(p=>p.name.toUpperCase()))].join(' · '))}</span></div><div class="mint">${esc(cur.mint)}</div><div class="grid" style="margin-top:14px"><section class="panel wide">
-      <div class="mcaphead"><div class="mcmain"><div class="mclabel" id="mcLabel">MARKET CAP</div><div class="mcnum" id="mcBig">—</div><div class="mcside"><div id="mcDelta"></div><div id="feed"></div></div></div><div class="statcol"><div class="mclabel">LIQUIDITY</div><div class="statnum" id="liqBig">—</div><div class="sub" id="liqNote"></div></div><div class="statcol"><div class="mclabel">VOLUME</div><div class="vrows" id="volRows"></div></div><div class="rugbox"><div class="rugttl">RUG-PULL RISK (ESTIMATE)</div><div id="rugGauge"></div><div class="rugnum" id="rugNum"></div><div class="rugwhy sub" id="rugWhy"></div></div></div>
+      <div class="mcaphead"><div class="mcmain"><div class="mclabel" id="mcLabel">MARKET CAP</div><div class="mcnum" id="mcBig">—</div><div class="mcside"><div id="mcDelta"></div><div id="feed"></div></div></div><div class="statcol statcol-liq"><div class="mclabel">LIQUIDITY</div><div class="statnum" id="liqBig">—</div><div class="sub" id="liqNote"></div></div><div class="statcol"><div class="mclabel">VOLUME</div><div class="vrows" id="volRows"></div></div><div class="rugbox"><div class="rugttl">RUG-PULL RISK (ESTIMATE)</div><div id="rugGauge"></div><div class="rugnum" id="rugNum"></div><div class="rugwhy sub" id="rugWhy"></div></div></div>
       <div class="charthead">
         <h2>Market cap candles and locked forecasts</h2>
         <div class="tools">
@@ -1598,8 +1749,8 @@ function render(){
           <div class="loghead">Prediction log</div>
           <div class="logbox"><table id="predLog"></table></div>
         </aside>
-        <aside class="predcol" aria-label="beta v1.3 AI prediction">
-          <h2 style="margin-bottom:8px">beta v1.3</h2>
+        <aside class="predcol" aria-label="beta v1.4 AI prediction">
+          <h2 style="margin-bottom:8px">beta v1.4</h2>
           <div class="sub" style="margin-bottom:6px">Learns from this coin's live trades while GO is on and remembers them on this phone. A hit is the same direction and within 5 percentage points.</div>
           <div class="aibtns">
             <button type="button" class="aigo" id="aiGo" aria-pressed="false">GO</button>
@@ -1615,20 +1766,52 @@ function render(){
           <div class="sub" id="aiHzNote" style="margin-bottom:10px"></div>
           <div id="aiCards"></div>
           <div id="aiStats" class="sub"></div>
-          <div class="loghead">beta v1.3 log</div>
+          <div class="loghead">beta v1.4 log</div>
           <div class="logbox"><table id="aiLog"></table></div>
         </aside>
       </div>
-      <div class="sub" style="margin-top:10px">Drag to pan, scroll or pinch to zoom, double-click to reset, or use the buttons. The vertical axis is market cap (price times supply), so it reads as the value of the whole coin rather than the price of one token. The shaded candle on the right is still forming and moves with every live price tick until it closes. Wicks are the highest and lowest price seen inside the candle. A grey candle means the price did not move. Each dashed line is a locked prediction: it is made once, does not change until its timer ends, is then scored against the real price and written to the log, and a new one starts. The forecast is recent momentum plus recent volatility, so judge it by the log, not by how confident it looks.</div>
+      <div class="sub charthelp" style="margin-top:10px">Drag to pan, scroll or pinch to zoom, double-click to reset, or use the buttons. The vertical axis is market cap (price times supply), so it reads as the value of the whole coin rather than the price of one token. The shaded candle on the right is still forming and moves with every live price tick until it closes. Wicks are the highest and lowest price seen inside the candle. A grey candle means the price did not move. Each dashed line is a locked prediction: it is made once, does not change until its timer ends, is then scored against the real price and written to the log, and a new one starts. The forecast is recent momentum plus recent volatility, so judge it by the log, not by how confident it looks.</div>
       <div class="safepanel" aria-label="Safety checks"><h2>Safety checks</h2><ul class="checks" id="safeList"></ul></div>
+      <div id="paperPane">
+        <div class="ptgrid">
+          <div>
+            <div class="mclabel">BALANCE</div>
+            <div class="statnum" id="ptCash">—</div>
+            <div class="sub" id="ptCashGbp"></div>
+            <label class="hzrow">Starting balance (USDC)
+              <input id="ptStart" type="text" inputmode="decimal" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <div>
+            <label class="hzrow">Amount (USDC)
+              <input id="ptAmt" type="text" inputmode="decimal" placeholder="How much USDC to spend" autocomplete="off" spellcheck="false">
+            </label>
+            <div class="aibtns">
+              <button type="button" class="aigo" id="ptBuy">Buy</button>
+              <button type="button" class="aistop" id="ptSell">Sell</button>
+            </div>
+            <div class="sub" id="ptFee"></div>
+          </div>
+        </div>
+        <div id="ptPos" class="sub">No open position.</div>
+        <div id="ptMsg"></div>
+        <div class="loghead">Paper trade log</div>
+        <div class="sub" id="ptPnl"></div>
+        <div class="airow">
+          <button type="button" class="ghost aireset" id="ptReset">Reset</button>
+          <button type="button" class="ghost aireset" id="ptExport">Export CSV</button>
+        </div>
+        <div class="logbox"><table id="ptLog"></table></div>
+      </div>
     </section></div>`;
   const cs=$('#cSize');cs.value=$('#every').value;cs.onchange=e=>{$('#every').value=e.target.value;e.target.blur();drawChart()};
   bindChart($('#chart'));document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>chartAct(b.dataset.act));
-  drawChart();renderPred();bindHz();bindAi();renderAi();updateHead();renderSafe();safeKick(cur);
+  drawChart();renderPred();bindHz();bindAi();renderAi();updateHead();renderSafe();safeKick(cur);bindPt();showTab(uiTab);
 }
 function check(t){const m=String(t||'').match(/[1-9A-HJ-NP-Za-km-z]{32,44}/);if(!m){setStatus('Paste a Solana token mint address.');return}$('#addr').value=m[0];start(m[0])}
 {const re=$('#rpc');re.value=store('mcc_rpc')||'';re.onchange=()=>{store('mcc_rpc',re.value.trim());if(cur)start(cur.mint)}}
 $('#go').onclick=()=>check($('#addr').value);
+bindTabs();loadGbp();
 $('#addr').addEventListener('keydown',e=>{if(e.key==='Enter')check($('#addr').value)});
 $('#addr').addEventListener('paste',()=>setTimeout(()=>check($('#addr').value),0));
 $('#auto').onchange=()=>{if($('#auto').checked){if(cur)start(cur.mint)}else{loopTok++;closeSocks();setStatus('Paused.')}};
@@ -1644,7 +1827,7 @@ setInterval(()=>{
   if(Date.now()-(cur.dsT||0)>60000){cur.dsT=Date.now();dexVolume(cur)}
   {const s=alog[cur.key];if(s&&s.on)aiHolderTick(cur)}
   if(Date.now()-(cur.safePaint||0)>=15000){cur.safePaint=Date.now();renderSafe();safeKick(cur)}
-  predTick();aiTick();updateHead();if(geo)updateQual(geo.cs);
+  predTick();aiTick();updateHead();if(uiTab==='paper')updatePtLive();if(geo)updateQual(geo.cs);
   const ms=(Number($('#every').value)||5)*1000,b=Math.floor(Date.now()/ms),el=$('#cdown');
   if(el&&geo&&geo.live)el.textContent=`Live · candle closes in ${Math.ceil((ms-Date.now()%ms)/1000)}s`;
   if(b!==lastBucket){lastBucket=b;drawChart()}
