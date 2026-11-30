@@ -40,7 +40,16 @@ body.tab-paper #paperPane{display:block}
 #paperPane{display:none;margin-top:16px;padding:14px 16px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 #paperPane .ptgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
 @media (max-width:600px){#paperPane .ptgrid{grid-template-columns:1fr}}
+#paperPane .ptgrid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:0 0 12px}
+#paperPane .ladderRow{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:0 0 6px;align-items:end}
+#paperPane .ladderRow button{padding:9px 12px}
+#paperPane .ptBanner{margin:0 0 10px;padding:10px 12px;border-radius:8px;border:1px solid var(--bad);background:rgba(255,31,61,.08);font-size:13px;color:var(--fg)}
+#paperPane .ptKv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0 12px}
+#paperPane .ptKv>div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+#paperPane .ptKv .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+#paperPane .ptKv .v{font:13px var(--font-mono);margin-top:4px}
 #ptMsg{min-height:1.2em;margin:6px 0 8px;color:var(--warn);font-size:13px}
+.pft td,.pft th{font:11px var(--font-mono);padding:5px 4px}
 .res-rugged{color:var(--bad)}
 .bar input[type=text]{flex:1 1 280px;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:11px 12px;border-radius:6px;font:13px var(--font-mono)}
 input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -1143,6 +1152,8 @@ function onPrice(p){
   const c=cur;if(!c||!(p>0))return;
   c.lastAt=Date.now();
   addTick(c.key,{t:c.lastAt,p,v:0,s:'',k:'live'});
+  ptMarkLive(c,p);
+  if(uiTab==='paper')updatePtLive();
   drawSoon();
 }
 function emitPrice(c,p){
@@ -1302,8 +1313,8 @@ function isRugged(c){
   if(c.ruggedLive)return true;
   const L=mainLiq(c),mc=(c.lastPx||0)*(c.supply||0),now=Date.now(),sol=solUsd||0;
   const peak=(c.liqHist||[]).filter(x=>now-x.t<=300000).reduce((m,x)=>Math.max(m,(x.q||0)*sol),0);
-  if(peak>=2000&&L<=peak*0.1){c.ruggedLive=true;return true}
-  if(L<1000&&mc>=2000&&L<mc*0.01){c.ruggedLive=true;return true}
+  if(peak>=2000&&L<=peak*0.1){c.ruggedLive=true;ptOnRug(c);return true}
+  if(L<1000&&mc>=2000&&L<mc*0.01){c.ruggedLive=true;ptOnRug(c);return true}
   return false;
 }
 function rugScore(c){
@@ -1614,91 +1625,333 @@ async function loadGbp(){
   try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d&&d.rates&&d.rates.GBP)return save(+d.rates.GBP)}catch(e){}
   try{const d=await(await fetch('https://api.frankfurter.app/latest?from=USD&to=GBP')).json();if(d&&d.rates&&d.rates.GBP)return save(+d.rates.GBP)}catch(e){}
 }
-function ptLoad(){const d=store('mcc_paper')||{};const start=d.start>0?+d.start:100;return{start,cash:d.cash!=null?+d.cash:start,pos:d.pos&&typeof d.pos==='object'?d.pos:{},log:Array.isArray(d.log)?d.log:[]}}
+const PT_ATA_RENT_SOL=0.00204,PT_BASE_FEE_SOL=0.000005;
+const PT_DEFAULTS={regime:'spec',maxPos:5,stop:15,halt:10,riskPerTrade:1,autoFee:true,flatFee:1,reclaimRent:false,maxHoldMin:0};
+const PT_DEFAULT_LADDER=[{atPct:100,sellPct:50}];
+function ptFin(v,fb){return Number.isFinite(v)?v:fb}
+function ptCfg(){pt.cfg=Object.assign({},PT_DEFAULTS,pt.cfg||{});return pt.cfg}
+function ptImpact(posUSD,liqUSD){
+  if(!Number.isFinite(posUSD)||!Number.isFinite(liqUSD)||liqUSD<=0)return 25;
+  if(posUSD<=0)return 0;
+  return Math.max(0,Math.min(95,2*posUSD/liqUSD*100));
+}
+function ptDexVenue(c){
+  const mp=mainPoolOf(c),n=(mp&&mp.name||'').toLowerCase();
+  const mc=(c.lastPx||0)*(c.supply||0);
+  if(/pump\.fun/.test(n)||mp&&mp.type==='curve')return{pct:1,label:'pump.fun curve',est:false};
+  if(/pumpswap|pump swap/.test(n)||mp&&mp.prog===PROG.PSWAP){
+    if(mc<250000)return{pct:1.25,label:'PumpSwap small-cap tier',est:true};
+    if(mc<1e6)return{pct:.9,label:'PumpSwap mid tier',est:true};
+    if(mc<1e7)return{pct:.6,label:'PumpSwap upper tier',est:true};
+    return{pct:.3,label:'PumpSwap large-cap tier',est:true};
+  }
+  if(/raydium/.test(n))return{pct:.25,label:'Raydium AMM',est:false};
+  if(/orca/.test(n))return{pct:.3,label:'Orca whirlpool (tier est.)',est:true};
+  if(/meteora/.test(n))return{pct:.8,label:'Meteora pool (est.)',est:true};
+  return{pct:.3,label:'unknown venue',est:true};
+}
+function ptFeePct(c){const cfg=ptCfg();if(cfg.autoFee&&c){const v=ptDexVenue(c);return v.pct/100}return cfg.flatFee/100}
+function ptFixedCost(isNew){
+  const cfg=ptCfg(),sol=Math.max(1,solUsd||110);
+  const rent=isNew&&!cfg.reclaimRent?PT_ATA_RENT_SOL*sol:0;
+  return rent+PT_BASE_FEE_SOL*sol*4;
+}
+function ptMigrate(d){
+  const start=d.start>0?+d.start:100;
+  if(d.v>=2)return Object.assign({v:2,start,cash:d.cash!=null?+d.cash:start,peak:d.peak!=null?+d.peak:start,open:Array.isArray(d.open)?d.open:[],closed:Array.isArray(d.closed)?d.closed:[],halted:!!d.halted,cfg:Object.assign({},PT_DEFAULTS,d.cfg||{}),ladder:Array.isArray(d.ladder)&&d.ladder.length?d.ladder:PT_DEFAULT_LADDER.slice(),heldMints:Array.isArray(d.heldMints)?d.heldMints:[]});
+  const open=[],cash=d.cash!=null?+d.cash:start;
+  if(d.pos&&typeof d.pos==='object')Object.keys(d.pos).forEach(mint=>{
+    const p=d.pos[mint];if(!p||!(p.tokens>0))return;
+    open.push({id:'m'+mint.slice(0,8),mint,sym:p.sym||'',openedAt:p.t||Date.now(),entryPx:p.entryPx,entryFill:p.entryPx,entryImpact:0,costUSD:p.cost,tokens:p.tokens,tokens0:p.tokens,recovered:0,rungsHit:[],regime:'totalLoss',stopPrice:null,feePct:.015,feePaid:0,fixedPaid:0,lastPrice:p.entryPx,peakPrice:p.entryPx,sym:p.sym||''});
+  });
+  return{v:2,start,cash,peak:start,open,closed:[],halted:false,cfg:Object.assign({},PT_DEFAULTS),ladder:PT_DEFAULT_LADDER.slice(),heldMints:open.map(o=>o.mint)};
+}
+function ptLoad(){return ptMigrate(store('mcc_paper')||{})}
 let pt=ptLoad();
-function ptSave(){store('mcc_paper',{start:pt.start,cash:+(+pt.cash).toFixed(6),pos:pt.pos,log:(pt.log||[]).slice(0,300)})}
-function ptFee(){const p=cur&&cur.safeJup&&cur.safeJup.pct;if(p>0&&p<=100)return Math.min(0.25,Math.max(0,(1-p/100)/2));return 0.015}
-function ptEntry(){if(!cur||!pt.pos)return null;const p=pt.pos[cur.mint];return(p&&p.tokens>0&&p.entryPx>0)?p:null}
-function ptPosVal(c,p){if(!p||!(p.tokens>0))return 0;const raw=p.tokens*(c.lastPx||0);if(isRugged(c))return Math.min(raw,Math.max(0,mainLiq(c)||0));return raw}
+function ptSave(){store('mcc_paper',{v:2,start:pt.start,cash:+(+pt.cash).toFixed(6),peak:pt.peak,halted:pt.halted,cfg:pt.cfg,ladder:pt.ladder,open:pt.open,closed:(pt.closed||[]).slice(0,400),heldMints:pt.heldMints||[]})}
+function ptOpenMint(mint){return(pt.open||[]).find(o=>o.mint===mint&&o.tokens>1e-12)||null}
+function ptEntry(){return cur?ptOpenMint(cur.mint):null}
+function ptCoinSnap(c){
+  if(!c)return null;
+  return{lastPx:c.lastPx||0,liq:mainLiq(c)||0,rugged:isRugged(c),sym:(c.pair&&c.pair.baseToken&&c.pair.baseToken.symbol)||'',mc:(c.lastPx||0)*(c.supply||0)};
+}
+function ptMarkVal(o,c){
+  if(!o||!(o.tokens>0))return 0;
+  const px=o.lastPrice!=null?o.lastPrice:(c&&c.lastPx)||o.entryFill;
+  let raw=o.tokens*px;
+  if(c&&isRugged(c))raw=Math.min(raw,Math.max(0,mainLiq(c)||0));
+  return raw;
+}
+function ptEquity(){
+  let v=pt.cash;
+  (pt.open||[]).forEach(o=>{v+=o.tokens*(o.lastPrice!=null?o.lastPrice:o.entryFill)});
+  return v;
+}
+function ptFloor(){return ptFin(pt.start,0)*(1-Math.min(100,Math.max(0,ptFin(ptCfg().halt,10)))/100)}
+function ptWorstCase(){return ptFin(pt.cash,0)}
+function ptExposureAllowance(){return Math.max(0,ptFin(pt.cash,0)-ptFloor())}
+function ptMinPos(){return Math.max(0.05,ptFin(pt.start,0)*0.001)}
+function ptPlannedSize(){
+  const eq=ptEquity(),cfg=ptCfg();
+  if(cfg.regime==='spec')return eq*cfg.maxPos/100;
+  return eq*cfg.riskPerTrade/100;
+}
+function ptRealized(){return(pt.closed||[]).reduce((s,x)=>s+(+x.pnl||0),0)}
+function ptCheckHalt(){
+  const eq=ptEquity();
+  if(eq>pt.peak)pt.peak=eq;
+  const prev=pt.halted;
+  pt.halted=ptExposureAllowance()<ptMinPos();
+  if(pt.halted!==prev)ptSave();
+}
 function ptMsg(t){const el=$('#ptMsg');if(el)el.textContent=t||''}
 function tokFmt(n){if(!(n>0))return '0';if(n>=1e6)return Number(n).toExponential(2);if(n>=1000)return n.toFixed(2);if(n>=1)return n.toFixed(4);return Number(n).toPrecision(4)}
-function ptRealized(){return (pt.log||[]).reduce((s,x)=>s+(+x.pnl||0),0)}
+function ptSellTokens(o,tokens,mark,liq,reason){
+  const n=Math.min(tokens,o.tokens);if(!(n>0))return null;
+  const gross=n*mark,imp=ptImpact(gross,liq),after=gross*(1-imp/100);
+  const fee=after*(o.feePct!=null?o.feePct:ptCfg().flatFee/100);
+  const proceeds=after-fee;
+  pt.cash+=proceeds;o.tokens-=n;o.recovered=(o.recovered||0)+proceeds;
+  o.fills=(o.fills||[]);o.fills.push({t:Date.now(),reason,tokens:n,price:mark,impact:imp,fee,proceeds,slippagePct:imp});
+  return{proceeds,imp,fee,mark,slippagePct:imp};
+}
+function ptFinishClose(o,reason,exitPx,extras){
+  const mark=exitPx!=null?exitPx:(o.lastPrice!=null?o.lastPrice:o.entryFill);
+  if(o.tokens>1e-12){
+    const liq=o.lastLiq!=null?o.lastLiq:0;
+    ptSellTokens(o,o.tokens,mark,liq,reason);
+  }
+  const pnl=o.recovered-o.costUSD,pct=o.costUSD>0?pnl/o.costUSD*100:0;
+  const rec={id:o.id,mint:o.mint,sym:o.sym,openedAt:o.openedAt,closedAt:Date.now(),entryPx:o.entryPx,entryFill:o.entryFill,exitPx:mark,costUSD:o.costUSD,proceeds:o.recovered,pnl,pnlPct:pct,feeEntry:o.feePaid||0,feeExit:(o.fills||[]).reduce((s,f)=>s+(f.fee||0),0),fixed:o.fixedPaid||0,slippage:(o.fills||[]).reduce((s,f)=>s+(f.slippagePct||0),0),gapSlip:extras&&extras.gap!=null?extras.gap:null,reason,regime:o.regime,tokens0:o.tokens0};
+  pt.open=(pt.open||[]).filter(x=>x.id!==o.id);
+  pt.closed=(pt.closed||[]);pt.closed.unshift(rec);
+  if(pt.closed.length>400)pt.closed.length=400;
+  ptCheckHalt();ptSave();
+  return rec;
+}
+function ptCloseId(id,reason,c,extras){const o=(pt.open||[]).find(p=>p.id===id);if(!o)return null;return ptFinishClose(o,reason,c&&c.lastPx,extras)}
+function ptOnRug(c){
+  if(!c||!isRugged(c))return;
+  (pt.open||[]).filter(o=>o.mint===c.mint).slice().forEach(o=>{
+    o.lastLiq=mainLiq(c);o.lastPrice=c.lastPx;
+    const val=ptMarkVal(o,c),px=o.tokens>0?val/o.tokens:(c.lastPx||0);
+    ptFinishClose(o,'rug',px,{rug:true});
+  });
+  if(uiTab==='paper')renderPt();
+}
+function ptMarkLive(c,px){
+  if(!(px>0)||!c)return;
+  const liq=mainLiq(c)||0;
+  (pt.open||[]).filter(o=>o.mint===c.mint).forEach(o=>{
+    o.lastPrice=px;o.lastLiq=liq;
+    if(o.peakPrice==null||px>o.peakPrice)o.peakPrice=px;
+    if(o.regime==='scaleOut'){
+      const gain=(px-o.entryFill)/o.entryFill*100;
+      (pt.ladder||[]).slice().sort((a,b)=>a.atPct-b.atPct).forEach((rung,idx)=>{
+        if((o.rungsHit||[]).indexOf(idx)>-1)return;
+        if(gain<rung.atPct)return;
+        const n=o.tokens0*rung.sellPct/100;
+        ptSellTokens(o,n,px,liq,'ladder +'+rung.atPct+'%');
+        o.rungsHit=o.rungsHit||[];o.rungsHit.push(idx);
+        if(o.tokens<=o.tokens0*1e-9)ptFinishClose(o,'ladder',px);
+      });
+    }
+    if(o.stopPrice!=null&&px<=o.stopPrice){
+      const gap=(px-o.stopPrice)/o.stopPrice*100;
+      ptFinishClose(o,gap<-0.5?'stop (gapped '+gap.toFixed(1)+'%)':'stop',px,{gap});
+    }
+  });
+  ptCheckHalt();
+}
+function ptCloseExpired(){
+  const cfg=ptCfg();if(!cfg.maxHoldMin||cfg.maxHoldMin<=0)return;
+  const cut=Date.now()-cfg.maxHoldMin*60000;
+  (pt.open||[]).slice().forEach(o=>{
+    if(o.openedAt<=cut)ptFinishClose(o,'timer',o.lastPrice!=null?o.lastPrice:o.entryFill);
+  });
+}
+let ptJupAt=0,ptJupVal=null;
+async function ptJupReality(c,pos){
+  if(!c||!pos||!(pos.tokens>0)||!(solUsd>0))return null;
+  const key=c.mint+'-'+Math.round(pos.tokens*1e6);
+  if(ptJupVal&&ptJupVal.key===key&&Date.now()-ptJupAt<60000)return ptJupVal;
+  try{
+    const raw=Math.max(1,Math.round(pos.tokens*Math.pow(10,c.dec||6)));
+    const q='https://lite-api.jup.ag/swap/v1/quote?inputMint='+encodeURIComponent(c.mint)+'&outputMint='+WSOL+'&amount='+raw+'&slippageBps=100';
+    const r=await fetch(q);if(!r.ok)throw 0;
+    const j=await r.json();if(!j.outAmount)throw 0;
+    const usd=Number(j.outAmount)/1e9*solUsd;
+    const mark=ptMarkVal(pos,c);
+    ptJupVal={key,usd,mark,diff:mark>0?(usd/mark-1)*100:null,at:Date.now()};
+    ptJupAt=Date.now();
+    return ptJupVal;
+  }catch(e){return null}
+}
 function updatePtLive(){
-  const cash=$('#ptCash');if(!cash)return;
-  cash.textContent=(+pt.cash).toFixed(2)+' USDC';
+  if(!$('#ptCash'))return;
+  ptCfg();
+  $('#ptCash').textContent=(+pt.cash).toFixed(2)+' USDC';
   const g=$('#ptCashGbp');if(g)g.textContent=gbp(pt.cash);
-  const pos=cur&&pt.pos[cur.mint],box=$('#ptPos');
+  const eq=ptEquity(),wc=ptWorstCase();
+  const pe=$('#ptEq');if(pe)pe.textContent=usd(eq)+' ('+gbp(eq)+')';
+  const pw=$('#ptWorst');if(pw)pw.textContent=usd(wc)+' ('+gbp(wc)+')';
+  const hb=$('#ptHaltBox');if(hb)hb.style.display=pt.halted?'block':'none';
+  const pos=cur&&ptOpenMint(cur.mint),box=$('#ptPos');
   if(box){
-    if(!pos||!(pos.tokens>0))box.innerHTML='No open position.';
+    if(!pos)box.innerHTML='No open position on this coin.';
     else{
-      const val=ptPosVal(cur,pos),pnl=val-pos.cost,pct=pos.cost>0?pnl/pos.cost*100:0;
+      const val=ptMarkVal(pos,cur),openCost=Math.max(0,pos.costUSD-(pos.recovered||0)),pnl=val+ (pos.recovered||0)-pos.costUSD,pct=pos.costUSD>0?pnl/pos.costUSD*100:0;
       const cls=pnl>0?'up':pnl<0?'down':'flat';
-      box.innerHTML=`Holding <b>${esc(tokFmt(pos.tokens))}</b> tokens · now worth <b>${esc(usd(val))}</b> (${esc(gbp(val))}) · <span class="${cls}">P&L ${esc(gbp(pnl))} (${pct>=0?'+':''}${pct.toFixed(1)}%)</span>${isRugged(cur)?' · valued at what the pool can pay':''}`;
+      box.innerHTML=`Holding <b>${esc(tokFmt(pos.tokens))}</b> · mark <b>${esc(usd(val))}</b> (${esc(gbp(val))}) · <span class="${cls}">P&L ${esc(gbp(pnl))} (${pct>=0?'+':''}${pct.toFixed(1)}%)</span>${pos.stopPrice?` · stop ${price(pos.stopPrice)}`:''}${isRugged(cur)?' · pool-limited exit':''}`;
     }
   }
-  const open=(()=>{const p=cur&&pt.pos[cur.mint];return p?ptPosVal(cur,p)-p.cost:0})();
-  const s=$('#ptPnl');if(s)s.textContent='Realised P&L '+gbp(ptRealized())+' · open '+gbp(open)+' · starting '+Number(pt.start).toFixed(2)+' USDC ('+gbp(pt.start)+')';
-  const fee=ptFee(),el=$('#ptFee');if(el)el.textContent='About '+(fee*100).toFixed(1)+'% fee and slippage is taken off each trade.';
-  const sell=$('#ptSell');if(sell)sell.disabled=!ptEntry();
-  const buy=$('#ptBuy');if(buy)buy.disabled=!(cur&&cur.lastPx>0)||isRugged(cur);
+  const jr=$('#ptJupReal');if(jr&&pos&&cur){
+    ptJupReality(cur,pos).then(j=>{
+      if(!j||!$('#ptJupReal'))return;
+      $('#ptJupReal').textContent=j.usd!=null?'Jupiter exit ~ '+usd(j.usd)+' ('+gbp(j.usd)+')'+(j.diff!=null?', '+(j.diff>=0?'+':'')+j.diff.toFixed(1)+'% vs mark':'') :'Jupiter exit: no quote';
+    });
+  }else if(jr)jr.textContent='';
+  const s=$('#ptPnl');if(s)s.textContent='Realised '+gbp(ptRealized())+' · marked equity '+gbp(eq)+' · floor '+gbp(ptFloor())+' · start '+Number(pt.start).toFixed(2)+' USDC ('+gbp(pt.start)+')';
+  const cfg=ptCfg(),fee=cfg.autoFee&&cur?ptDexVenue(cur):{pct:cfg.flatFee,label:'flat '+cfg.flatFee+'% per side'};
+  const el=$('#ptFee');if(el)el.textContent=(cfg.autoFee?'Venue fee est.: '+fee.label+' ('+fee.pct+'% each way).':'Flat '+cfg.flatFee+'% per side.')+' Network ~'+usd(ptFixedCost(false))+' per leg; rent '+usd(ptFixedCost(true))+' on first buy of a token'+(cfg.reclaimRent?', reclaimable if you tick reclaim rent':'')+'.';
+  const sell=$('#ptSell'),buy=$('#ptBuy');
+  if(sell)sell.disabled=!pos;
+  if(buy)buy.disabled=pt.halted||!(cur&&cur.lastPx>0)||isRugged(cur);
 }
 function renderPt(){
   if(!$('#ptCash'))return;
   updatePtLive();
-  const t=$('#ptLog');if(!t)return;
-  let h='<tr><th>Time</th><th></th><th>Amount</th><th>Price</th><th>Market cap</th><th>P&L</th></tr>';
-  (pt.log||[]).slice().reverse().slice(0,80).forEach(it=>{
-    const pnl=it.pnl==null||it.pnl===''?'—':gbp(it.pnl);
-    h+=`<tr><td>${clock(it.t)}</td><td>${it.side==='buy'?'BUY':'SELL'}</td><td>${Number(it.amt).toFixed(2)} USDC</td><td>${price(it.px)}</td><td>${usd(it.mc)}</td><td class="${it.pnl>0?'up':it.pnl<0?'down':'flat'}">${pnl}</td></tr>`;
+  const ot=$('#ptOpenTbl');if(ot){
+    let h='<tr><th>Coin</th><th>Size</th><th>Entry</th><th>Mark</th><th>Stop</th><th>P&L</th></tr>';
+    (pt.open||[]).forEach(o=>{
+      const c=o.mint===cur&&cur?cur:null,mark=o.lastPrice!=null?o.lastPrice:o.entryFill,val=ptMarkVal(o,c);
+      const pnl=val+(o.recovered||0)-o.costUSD,cls=pnl>=0?'up':'down';
+      h+=`<tr><td>${esc(o.sym||short(o.mint))}</td><td>${usd(o.costUSD)}</td><td>${price(o.entryFill)}</td><td>${price(mark)}</td><td>${o.stopPrice?price(o.stopPrice):'—'}</td><td class="${cls}">${gbp(pnl)}</td></tr>`;
+    });
+    if(!(pt.open||[]).length)h+='<tr><td colspan="6" class="sub">No open positions.</td></tr>';
+    ot.innerHTML=h;
+  }
+  const ct=$('#ptClosedTbl');if(ct){
+    let h='<tr><th>Closed</th><th>Coin</th><th>Entry</th><th>Exit</th><th>Fees</th><th>Slip</th><th>P&L</th><th>Reason</th></tr>';
+    (pt.closed||[]).slice(0,80).forEach(r=>{
+      const cls=r.pnl>=0?'up':'down';
+      const fees=(r.feeEntry||0)+(r.feeExit||0)+(r.fixed||0);
+      h+=`<tr><td>${clock(r.closedAt)}</td><td>${esc(r.sym||short(r.mint))}</td><td>${price(r.entryFill)}</td><td>${price(r.exitPx)}</td><td>${usd(fees)}</td><td>${r.gapSlip!=null?r.gapSlip.toFixed(1)+'% gap':(r.slippage!=null?r.slippage.toFixed(1)+'%':'—')}</td><td class="${cls}">${gbp(r.pnl)} (${(r.pnlPct>=0?'+':'')+r.pnlPct.toFixed(1)}%)</td><td>${esc(r.reason)}</td></tr>`;
+    });
+    if(!(pt.closed||[]).length)h+='<tr><td colspan="8" class="sub">No closed trades yet.</td></tr>';
+    ct.innerHTML=h;
+  }
+  const lg=$('#ptLog');if(lg){
+    let h='<tr><th>Time</th><th>Coin</th><th>P&L</th><th>Reason</th></tr>';
+    (pt.closed||[]).slice(0,50).forEach(r=>{
+      h+=`<tr><td>${clock(r.closedAt)}</td><td>${esc(r.sym||short(r.mint))}</td><td class="${r.pnl>=0?'up':'down'}">${gbp(r.pnl)} (${(r.pnlPct>=0?'+':'')+r.pnlPct.toFixed(1)}%)</td><td class="sub">${esc(r.reason)}</td></tr>`;
+    });
+    if(!(pt.closed||[]).length)h+='<tr><td colspan="4" class="sub">Nothing logged yet.</td></tr>';
+    lg.innerHTML=h;
+  }
+  renderPtLadder();
+}
+function renderPtLadder(){
+  const box=$('#ptLadderRows');if(!box)return;
+  let h='';
+  (pt.ladder||[]).forEach((r,i)=>{
+    h+=`<div class="ladderRow" data-i="${i}"><label class="hzrow">At gain %<input type="number" class="ptLAt" value="${r.atPct}" step="1"></label><label class="hzrow">Sell % of original<input type="number" class="ptLSell" value="${r.sellPct}" step="1"></label><button type="button" class="ghost ptLDel">−</button></div>`;
   });
-  if(!(pt.log||[]).length)h+='<tr><td colspan="6" class="sub">Nothing logged yet.</td></tr>';
-  t.innerHTML=h;
+  box.innerHTML=h||'<div class="sub">No ladder rungs (add one for scale-out).</div>';
+  box.querySelectorAll('.ptLAt').forEach((inp,i)=>{inp.onchange=()=>{pt.ladder[i].atPct=+inp.value||0;ptSave()}});
+  box.querySelectorAll('.ptLSell').forEach((inp,i)=>{inp.onchange=()=>{pt.ladder[i].sellPct=+inp.value||0;ptSave()}});
+  box.querySelectorAll('.ptLDel').forEach(btn=>{btn.onclick=()=>{const row=btn.closest('.ladderRow');const i=row?+row.dataset.i:0;pt.ladder.splice(i,1);ptSave();renderPtLadder()}});
+}
+function ptBuyAmt(){
+  const raw=($('#ptAmt')&&$('#ptAmt').value)||'';
+  const n=Number(String(raw).replace(/[^0-9.]/g,''));
+  if(n>0)return n;
+  return ptPlannedSize();
 }
 function ptBuy(){
   if(!cur)return ptMsg('Load a coin first.');
+  if(pt.halted)return ptMsg('Kill switch: no new buys until you re-base equity.');
   if(isRugged(cur))return ptMsg('This coin looks rugged, so buying is off.');
   if(!(cur.lastPx>0))return ptMsg('No live price yet.');
-  const amt=Number((($('#ptAmt')&&$('#ptAmt').value)||'').replace(/[^0-9.]/g,''));
-  if(!(amt>0))return ptMsg('Type how much USDC to spend.');
-  if(amt>pt.cash+1e-9)return ptMsg('Not enough USDC in the paper balance.');
-  const fee=ptFee(),spent=Math.min(amt,pt.cash),tokens=spent*(1-fee)/cur.lastPx;
-  if(!(tokens>0))return ptMsg('Amount is too small.');
-  const prev=pt.pos[cur.mint],now=Date.now(),px=cur.lastPx,mc=px*(cur.supply||0);
-  const pos=prev&&prev.tokens>0?{tokens:prev.tokens+tokens,cost:prev.cost+spent,entryPx:(prev.tokens*prev.entryPx+tokens*px)/(prev.tokens+tokens),t:prev.t}:{tokens,cost:spent,entryPx:px,t:now};
-  pt.pos[cur.mint]=pos;pt.cash-=spent;
-  pt.log.push({t:now,side:'buy',mint:cur.mint,sym:(cur.pair.baseToken&&cur.pair.baseToken.symbol)||'',amt:spent,tokens,px,mc,pnl:null,fee});
-  ptSave();ptMsg('');renderPt();drawChart();
+  if(ptOpenMint(cur.mint))return ptMsg('Already holding this coin — sell or wait for stop/ladder.');
+  const size=ptBuyAmt();
+  if(!(size>0))return ptMsg('Set risk % or type a buy amount.');
+  if(size>pt.cash+1e-9)return ptMsg('Not enough USDC.');
+  if(pt.cash-size<ptFloor()-1e-9)return ptMsg('This buy would breach the '+ptCfg().halt+'% loss floor.');
+  const allow=ptExposureAllowance();
+  if(size>allow+1e-9)return ptMsg('Exposure allowance is only '+usd(allow)+'.');
+  const liq=mainLiq(cur)||0,px=cur.lastPx,imp=ptImpact(size,liq),fill=px*(1+imp/100);
+  const venue=ptCfg().autoFee?ptDexVenue(cur):{pct:ptCfg().flatFee,label:'flat'};
+  const feePct=venue.pct/100,fee=size*feePct;
+  const held=(pt.heldMints||[]).indexOf(cur.mint)>-1;
+  const fixed=ptFixedCost(!held);
+  const net=size-fee-fixed;
+  if(net<=0)return ptMsg('Stake smaller than fees and rent.');
+  const tokens=net/fill,cfg=ptCfg();
+  const sym=(cur.pair&&cur.pair.baseToken&&cur.pair.baseToken.symbol)||'';
+  const pos={id:'p'+Date.now().toString(36),mint:cur.mint,sym,openedAt:Date.now(),entryPx:px,entryFill:fill,entryImpact:imp,costUSD:size,feePaid:fee,fixedPaid:fixed,feePct,tokens,tokens0:tokens,recovered:0,rungsHit:[],regime:cfg.regime,venue:venue.label,lastPrice:px,lastLiq:liq,peakPrice:px,stopPrice:cfg.regime==='spec'?fill*(1-cfg.stop/100):null,fills:[]};
+  pt.cash-=size;pt.open=pt.open||[];pt.open.push(pos);
+  pt.heldMints=pt.heldMints||[];if(!held)pt.heldMints.push(cur.mint);
+  ptCheckHalt();ptSave();ptMsg('');renderPt();drawChart();
 }
 function ptSell(){
   if(!cur)return ptMsg('Load a coin first.');
-  const pos=pt.pos[cur.mint];
-  if(!pos||!(pos.tokens>0))return ptMsg('You have no position to sell.');
-  const fee=ptFee(),val=ptPosVal(cur,pos),proceeds=val*(1-fee),pnl=proceeds-pos.cost,px=pos.tokens>0?val/pos.tokens:(cur.lastPx||0),mc=(cur.lastPx||0)*(cur.supply||0);
-  pt.cash+=proceeds;delete pt.pos[cur.mint];
-  pt.log.push({t:Date.now(),side:'sell',mint:cur.mint,sym:(cur.pair.baseToken&&cur.pair.baseToken.symbol)||'',amt:proceeds,tokens:pos.tokens,px,mc,pnl,fee});
-  ptSave();ptMsg('');renderPt();drawChart();
+  const o=ptOpenMint(cur.mint);
+  if(!o)return ptMsg('No open position on this coin.');
+  ptFinishClose(o,'manual',cur.lastPx);
+  ptMsg('');renderPt();drawChart();
 }
 function ptReset(){
-  if(!confirm('Reset the paper balance, open positions and trade log on this device?'))return;
-  pt.cash=pt.start;pt.pos={};pt.log=[];ptSave();ptMsg('Paper trader reset.');renderPt();drawChart();
+  if(!confirm('Reset paper balance, settings, open and closed trades on this device?'))return;
+  const start=pt.start;
+  pt=ptMigrate({start,cash:start,v:2});
+  pt.start=start;pt.cash=start;pt.peak=start;
+  ptSave();ptMsg('Paper trader reset.');renderPt();drawChart();
+}
+function ptRebase(){
+  const wc=ptWorstCase();
+  if(!confirm('Re-base starting equity to current worst-case '+usd(wc)+'? You get a fresh '+ptCfg().halt+'% loss allowance.'))return;
+  pt.start=wc;pt.peak=ptEquity();pt.halted=false;ptSave();renderPt();
 }
 function ptExport(){
-  if(!pt.log.length){alert('Nothing to export yet');return}
   const pad=n=>String(n).padStart(2,'0');
-  const head=['time','side','symbol','amount USDC','tokens','price','market cap','profit or loss USDC','fee %'];
-  const rows=pt.log.map(it=>{
-    const t=new Date(it.t),time=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+' '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
-    return [time,it.side,(it.sym||''),Number(it.amt).toFixed(4),it.tokens,it.px,it.mc,it.pnl==null||it.pnl===''?'':Number(it.pnl).toFixed(4),it.fee==null?'':(it.fee*100).toFixed(2)].join(',');
+  const escCsv=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const head=['time','status','symbol','mint','side','cost USDC','proceeds USDC','entry fill','exit','fees USDC','slippage','gap through stop','P&L USDC','P&L %','reason','regime'];
+  const rows=[];
+  (pt.open||[]).forEach(o=>{
+    const t=new Date(o.openedAt);
+    const time=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+' '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
+    rows.push([time,'open',o.sym,o.mint,'buy',o.costUSD,'',o.entryFill,'',(o.feePaid||0)+(o.fixedPaid||0),'','','','',o.regime].map(escCsv).join(','));
   });
-  const day=new Date(),name='paper-'+((cur&&cur.pair&&cur.pair.baseToken&&cur.pair.baseToken.symbol)||'trades')+'-'+day.getFullYear()+'-'+pad(day.getMonth()+1)+'-'+pad(day.getDate())+'.csv';
-  aiDownloadFile(name,head.join(',')+'\n'+rows.join('\n')+'\n');
+  (pt.closed||[]).forEach(r=>{
+    const t=new Date(r.closedAt);
+    const time=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+' '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds());
+    const fees=(r.feeEntry||0)+(r.feeExit||0)+(r.fixed||0);
+    rows.push([time,'closed',r.sym,r.mint,'sell',r.costUSD,r.proceeds,r.entryFill,r.exitPx,fees,r.slippage,r.gapSlip,r.pnl,r.pnlPct,r.reason,r.regime].map(escCsv).join(','));
+  });
+  if(!rows.length){alert('Nothing to export yet');return}
+  const day=new Date(),name='paper-mcc-'+day.getFullYear()+'-'+pad(day.getMonth()+1)+'-'+pad(day.getDate())+'.csv';
+  aiDownloadFile(name,head.map(escCsv).join(',')+'\n'+rows.join('\n')+'\n');
 }
 function bindPt(){
-  const b=$('#ptBuy'),s=$('#ptSell'),r=$('#ptReset'),e=$('#ptExport'),st=$('#ptStart');
-  if(b)b.onclick=ptBuy;if(s)s.onclick=ptSell;if(r)r.onclick=ptReset;if(e)e.onclick=ptExport;
-  if(st){st.value=String(pt.start);st.onchange=()=>{const n=Number(String(st.value).replace(/[^0-9.]/g,''));if(n>0){pt.start=n;ptSave();renderPt()}else st.value=String(pt.start)}}
+  const b=$('#ptBuy'),s=$('#ptSell'),r=$('#ptReset'),e=$('#ptExport'),st=$('#ptStart'),rb=$('#ptRebase');
+  if(b)b.onclick=ptBuy;if(s)s.onclick=ptSell;if(r)r.onclick=ptReset;if(e)e.onclick=ptExport;if(rb)rb.onclick=ptRebase;
+  if(st){st.value=String(pt.start);st.onchange=()=>{const n=Number(String(st.value).replace(/[^0-9.]/g,''));if(n>0){pt.start=n;pt.cash=n;pt.peak=n;pt.halted=false;ptSave();renderPt()}else st.value=String(pt.start)}}
+  const rg=$('#ptRegime');if(rg){rg.value=ptCfg().regime;rg.onchange=()=>{pt.cfg.regime=rg.value;ptSave();const rk2=$('#ptRisk');if(rk2)rk2.value=pt.cfg.regime==='spec'?pt.cfg.maxPos:pt.cfg.riskPerTrade;updatePtLive()}}
+  const rk=$('#ptRisk');if(rk){
+    const cfg=ptCfg();
+    rk.value=cfg.regime==='spec'?cfg.maxPos:cfg.riskPerTrade;
+    rk.onchange=()=>{const v=+rk.value||1;if(pt.cfg.regime==='spec')pt.cfg.maxPos=v;else pt.cfg.riskPerTrade=v;ptSave();updatePtLive()}
+  }
+  const au=$('#ptAutoFee');if(au){au.checked=!!ptCfg().autoFee;au.onchange=()=>{pt.cfg.autoFee=au.checked;ptSave();updatePtLive()}}
+  const ff=$('#ptFlatFee');if(ff){ff.value=ptCfg().flatFee;ff.onchange=()=>{pt.cfg.flatFee=+ff.value||1;ptSave();updatePtLive()}}
+  const rc=$('#ptReclaim');if(rc){rc.checked=!!ptCfg().reclaimRent;rc.onchange=()=>{pt.cfg.reclaimRent=rc.checked;ptSave();updatePtLive()}}
+  const tm=$('#ptTimer');if(tm){tm.value=ptCfg().maxHoldMin;tm.onchange=()=>{pt.cfg.maxHoldMin=+tm.value||0;ptSave()}}
+  const ha=$('#ptHaltPct');if(ha){ha.value=ptCfg().halt;ha.onchange=()=>{pt.cfg.halt=+ha.value||10;ptSave();updatePtLive()}}
+  const add=$('#ptLadderAdd');if(add)add.onclick=()=>{pt.ladder=pt.ladder||[];pt.ladder.push({atPct:150,sellPct:25});ptSave();renderPtLadder()}
   renderPt();
 }
+function ptTick(){ptCloseExpired();if(cur&&cur.lastPx>0)ptMarkLive(cur,cur.lastPx)}
 let uiTab=store('mcc_tab')||'anal';
 function showTab(name){
   uiTab=name==='paper'?'paper':'anal';
@@ -1773,30 +2026,67 @@ function render(){
       <div class="sub charthelp" style="margin-top:10px">Drag to pan, scroll or pinch to zoom, double-click to reset, or use the buttons. The vertical axis is market cap (price times supply), so it reads as the value of the whole coin rather than the price of one token. The shaded candle on the right is still forming and moves with every live price tick until it closes. Wicks are the highest and lowest price seen inside the candle. A grey candle means the price did not move. Each dashed line is a locked prediction: it is made once, does not change until its timer ends, is then scored against the real price and written to the log, and a new one starts. The forecast is recent momentum plus recent volatility, so judge it by the log, not by how confident it looks.</div>
       <div class="safepanel" aria-label="Safety checks"><h2>Safety checks</h2><ul class="checks" id="safeList"></ul></div>
       <div id="paperPane">
-        <div class="ptgrid">
+        <div class="ptgrid3">
           <div>
-            <div class="mclabel">BALANCE</div>
+            <div class="mclabel">BALANCE (USDC)</div>
             <div class="statnum" id="ptCash">—</div>
             <div class="sub" id="ptCashGbp"></div>
-            <label class="hzrow">Starting balance (USDC)
+            <label class="hzrow">Starting balance
               <input id="ptStart" type="text" inputmode="decimal" autocomplete="off" spellcheck="false">
             </label>
           </div>
-          <div>
-            <label class="hzrow">Amount (USDC)
-              <input id="ptAmt" type="text" inputmode="decimal" placeholder="How much USDC to spend" autocomplete="off" spellcheck="false">
-            </label>
-            <div class="aibtns">
-              <button type="button" class="aigo" id="ptBuy">Buy</button>
-              <button type="button" class="aistop" id="ptSell">Sell</button>
-            </div>
-            <div class="sub" id="ptFee"></div>
-          </div>
+          <h2 style="grid-column:1/-1;margin:8px 0 0">Risk regime</h2>
+          <label class="hzrow">Regime
+            <select id="ptRegime" aria-label="Risk regime">
+              <option value="spec">Spec — 5% position, 15% stop</option>
+              <option value="totalLoss">Total-loss sizing</option>
+              <option value="scaleOut">Scale-out ladder</option>
+            </select>
+          </label>
+          <label class="hzrow">Risk per trade (% of balance)
+            <input id="ptRisk" type="number" min="0.05" max="100" step="0.05" inputmode="decimal">
+          </label>
+          <label class="hzrow">Buy amount (USDC, overrides risk)
+            <input id="ptAmt" type="text" inputmode="decimal" placeholder="Leave blank to use risk %" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="hzrow">Loss limit / kill switch (%)
+            <input id="ptHaltPct" type="number" min="0.1" max="99" step="0.1">
+          </label>
+          <label class="hzrow">Auto-close after (minutes, 0 = off)
+            <input id="ptTimer" type="number" min="0" step="1" inputmode="numeric">
+          </label>
         </div>
-        <div id="ptPos" class="sub">No open position.</div>
+        <div class="ptgrid3">
+          <label class="chk"><input id="ptAutoFee" type="checkbox" checked> Venue swap fees (PumpSwap tier, Raydium, Orca, Meteora)</label>
+          <label class="hzrow">Flat fee % each side (if venue fees off)
+            <input id="ptFlatFee" type="number" min="0" max="10" step="0.05">
+          </label>
+          <label class="chk"><input id="ptReclaim" type="checkbox"> I reclaim rent (~0.00204 SOL per new token account)</label>
+        </div>
+        <div class="ptKv">
+          <div><div class="k">Marked equity</div><div class="v" id="ptEq">—</div></div>
+          <div><div class="k">Worst-case equity</div><div class="v" id="ptWorst">—</div></div>
+        </div>
+        <div id="ptHaltBox" class="ptBanner" style="display:none">Kill switch: no new buys. Open positions still run stop, ladder and timer. <button type="button" class="ghost" id="ptRebase">Re-base to current equity</button></div>
+        <div class="aibtns">
+          <button type="button" class="aigo" id="ptBuy">Buy</button>
+          <button type="button" class="aistop" id="ptSell">Sell</button>
+        </div>
+        <div class="sub" id="ptFee"></div>
+        <div id="ptPos" class="sub">No open position on this coin.</div>
+        <div class="sub" id="ptJupReal"></div>
         <div id="ptMsg"></div>
-        <div class="loghead">Paper trade log</div>
         <div class="sub" id="ptPnl"></div>
+        <div class="ptgrid3" id="ptLadderPane">
+          <div style="grid-column:1/-1"><h2 style="margin:0">Scale-out ladder</h2><div class="sub">Rungs: at gain % → sell % of original position.</div></div>
+          <div id="ptLadderRows" style="grid-column:1/-1"></div>
+          <div><button type="button" class="ghost" id="ptLadderAdd">+ Add rung</button></div>
+        </div>
+        <div class="loghead">Open positions</div>
+        <div class="logbox scroll"><table class="pft" id="ptOpenTbl"></table></div>
+        <div class="loghead">Closed trades</div>
+        <div class="logbox scroll"><table class="pft" id="ptClosedTbl"></table></div>
+        <div class="loghead">Recent log</div>
         <div class="airow">
           <button type="button" class="ghost aireset" id="ptReset">Reset</button>
           <button type="button" class="ghost aireset" id="ptExport">Export CSV</button>
@@ -1827,7 +2117,7 @@ setInterval(()=>{
   if(Date.now()-(cur.dsT||0)>60000){cur.dsT=Date.now();dexVolume(cur)}
   {const s=alog[cur.key];if(s&&s.on)aiHolderTick(cur)}
   if(Date.now()-(cur.safePaint||0)>=15000){cur.safePaint=Date.now();renderSafe();safeKick(cur)}
-  predTick();aiTick();updateHead();if(uiTab==='paper')updatePtLive();if(geo)updateQual(geo.cs);
+  predTick();aiTick();updateHead();ptTick();if(uiTab==='paper')renderPt();if(geo)updateQual(geo.cs);
   const ms=(Number($('#every').value)||5)*1000,b=Math.floor(Date.now()/ms),el=$('#cdown');
   if(el&&geo&&geo.live)el.textContent=`Live · candle closes in ${Math.ceil((ms-Date.now()%ms)/1000)}s`;
   if(b!==lastBucket){lastBucket=b;drawChart()}
