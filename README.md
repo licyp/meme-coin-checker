@@ -6,7 +6,7 @@ Solana meme-token lookup for learning: market cap, liquidity, safety checks, cha
 |---|---|
 | **Live app** | https://licyp.github.io/meme-coin-checker/ |
 | **GitHub** | https://github.com/licyp/meme-coin-checker |
-| **Version** | beta v1.3 (single file: `index.html`) |
+| **Version** | beta v1.5 (single file: `index.html`; prior export: `beta v1.5.html`) |
 | **Helius** | Free API key required ([how to get one](#get-a-helius-api-key)) |
 
 Longer product notes: [docs/VISION.md](docs/VISION.md).

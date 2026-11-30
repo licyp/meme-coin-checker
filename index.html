@@ -185,6 +185,8 @@ tr.pend td{color:var(--muted)}
 .mcnum.down{color:#ff0040;text-shadow:0 0 24px rgba(255,0,64,.4)}
 .mcside{text-align:left;display:grid;gap:4px;font:13px var(--font-mono);margin-top:6px}
 .mcmain{flex:2 1 300px;min-width:0}
+.mcfomo{font:11px var(--font-body);color:var(--muted)}
+.mcfomo b{font:600 12px var(--font-mono);color:var(--fg)}
 .statcol{flex:1 1 170px;min-width:150px}
 .statnum{font:600 28px/1.1 var(--font-mono);font-variant-numeric:tabular-nums}
 .vrows{display:grid;gap:6px;font:13px var(--font-mono)}
@@ -214,7 +216,7 @@ tr.pend td{color:var(--muted)}
   </div>
   <div id="status"></div>
   <div id="out"><div class="empty"><b>Paste a mint address to start</b>Needs your free Helius key in the box above. Candles only draw for seconds that had a trade, like FOMO.</div></div>
-  <footer>Market cap is the last traded price times on-chain supply, the same way FOMO works it out. Pools of unsupported types are listed as not counted instead of guessed. The rug-pull meter is an estimate, not a guarantee. This is a gamble, not advice.</footer>
+  <footer>Headline market cap is Fomo-style (price times DexScreener FDV supply, or about 1B on pump.fun and letsbonk launches). On-chain supply is shown as a smaller line when it differs. Pools of unsupported types are listed as not counted instead of guessed. The rug-pull meter is an estimate, not a guarantee. This is a gamble, not advice.</footer>
 </div>
 <script>
 
@@ -422,11 +424,22 @@ function parseHz(t){
 if(typeof hzText!=='string')hzText='15s';
 horizons=parseHz(hzText);
 if(!horizons.length){horizons=[15];hzText='15s'}
-/* Market cap = price x supply. Supply is worked out once per coin from DexScreener's own market cap and price. */
-function supplyOf(c){const p=c.pair||{},pu=num(p.priceUsd),mc=num(p.fdv)||num(p.marketCap);return(pu&&mc)?mc/pu:null}
+/* Fomo-style cap = price x FDV supply (DexScreener fdv/price, or fixed launch supply). On-chain supply is kept for holder/rug %. */
+const LAUNCH_SUPPLY=1e9;
+function supplyOf(pair){const p=pair||{},pu=num(p.priceUsd),mc=num(p.fdv)||num(p.marketCap);return(pu>0&&mc>0)?mc/pu:null}
+function pickDexPair(ds,mint){const mine=(ds||[]).filter(p=>p.baseToken&&p.baseToken.address===mint);if(!mine.length)return null;return mine.reduce((a,b)=>(num(b.liquidity&&b.liquidity.usd)||0)>(num(a.liquidity&&a.liquidity.usd)||0)?b:a)}
+function resolveFomoSupply(c,ds){
+  if(!c)return;
+  const dp=pickDexPair(ds,c.mint),s=dp?supplyOf(dp):null;
+  if(s>0){c.supplyFomo=s;c.fomoSrc='dex';if(dp){const b=dp.baseToken||{};c.pair=c.pair||{};if(b.symbol)c.pair.baseToken=c.pair.baseToken||{},c.pair.baseToken.symbol=b.symbol;if(b.name)c.pair.baseToken=c.pair.baseToken||{},c.pair.baseToken.name=b.name;c.pair.priceUsd=num(dp.priceUsd);c.pair.fdv=dp.fdv;c.pair.marketCap=dp.marketCap}
+    return}
+  if(/(pump|bonk)$/i.test(c.mint)){c.supplyFomo=LAUNCH_SUPPLY;c.fomoSrc='launch-1b';return}
+  c.supplyFomo=c.supplyOnChain||c.supply||null;c.fomoSrc='on-chain';
+}
+function mcSupply(c){const s=c&&(c.supplyFomo>0?c.supplyFomo:(c.supplyOnChain||c.supply));return s>0?s:null}
 function mcStr(c,p){
   if(!p)return '—';
-  const s=c&&c.supply;if(!s)return price(p);
+  const s=c&&mcSupply(c);if(!s)return price(p);
   const v=p*s;
   return v>=1e7?usd(v):v>=1000?'$'+Math.round(v).toLocaleString('en-US'):'$'+v.toFixed(2);
 }
@@ -847,12 +860,12 @@ function axisFmt(v,step,mc){
 function updateQual(cs){
   const q=$('#cqual');if(!q||!cur)return;
   const tk=ticksOf(cur),lt=tk.length?((Date.now()-tk[tk.length-1].t)/1000).toFixed(1):null;
-  q.textContent='Last price update '+(lt==null?'—':lt+'s')+' ago · '+feedInfo(cur).name+(cur.supply?'':' · market cap not reported for this coin, so the axis shows price')+(cs.some(c=>c.gap)?' · shaded slots had no data':'');
+  q.textContent='Last price update '+(lt==null?'—':lt+'s')+' ago · '+feedInfo(cur).name+(mcSupply(cur)?' · Fomo-style axis':' · market cap supply unknown, axis shows price')+(cs.some(c=>c.gap)?' · shaded slots had no data':'');
 }
 function drawChart(){
   const cv=$('#chart');if(!cv||!cur)return;
   const size=Number($('#every').value)||5,ms=size*1000,cs=candles(cur,size);
-  const M=cur.supply||1,mc=!!cur.supply;
+  const M=mcSupply(cur)||1,mc=!!mcSupply(cur);
   updateQual(cs);
   const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
   if(!W)return;
@@ -1249,6 +1262,7 @@ function volWin(c,ms){
 }
 async function dexVolume(c){
   const ds=await dexPairs(c.mint);if(c!==cur)return;
+  resolveFomoSupply(c,ds);
   const mine=ds.filter(p=>p.baseToken&&p.baseToken.address===c.mint);
   if(!mine.length)return;
   const sum=k=>mine.reduce((s,p)=>s+((p.volume&&p.volume[k])||0),0);
@@ -1300,7 +1314,7 @@ async function slowRisk(c,ds){
 /* 0-100 estimate. Points are added on top of a baseline of 10; see CHANGES.md for why each weight is what it is. */
 function isRugged(c){
   if(c.ruggedLive)return true;
-  const L=mainLiq(c),mc=(c.lastPx||0)*(c.supply||0),now=Date.now(),sol=solUsd||0;
+  const L=mainLiq(c),mc=(c.lastPx||0)*(mcSupply(c)||c.supplyOnChain||0),now=Date.now(),sol=solUsd||0;
   const peak=(c.liqHist||[]).filter(x=>now-x.t<=300000).reduce((m,x)=>Math.max(m,(x.q||0)*sol),0);
   if(peak>=2000&&L<=peak*0.1){c.ruggedLive=true;return true}
   if(L<1000&&mc>=2000&&L<mc*0.01){c.ruggedLive=true;return true}
@@ -1324,7 +1338,7 @@ function rugScore(c){
   if(c.top1Pct>10)add(8,'One wallet owns '+c.top1Pct.toFixed(1)+'%');
   if(c.devPct!=null){if(c.devPct>15)add(15,'Creator wallet holds '+c.devPct.toFixed(1)+'%');else if(c.devPct>5)add(8,'Creator wallet holds '+c.devPct.toFixed(1)+'%')}
   if(c.devSold>0)add(15,'Creator sold '+usd(c.devSold)+' while you watched');
-  const mp=mainPoolOf(c),L=mp&&mp.liqUsd||0,mc=(c.lastPx||0)*(c.supply||0);
+  const mp=mainPoolOf(c),L=mp&&mp.liqUsd||0,mc=(c.lastPx||0)*(mcSupply(c)||c.supplyOnChain||0);
   if(L>0){const rem=1-(mp.locked||0);add(Math.round(rem*20),Math.round(rem*100)+'% of liquidity can be withdrawn by its owners')}
   if(mc>0&&L>0){const r=L/mc*100;add(r<2?15:r<5?8:r<10?3:0,'Liquidity is '+r.toFixed(1)+'% of market cap')}
   if(L>0&&L<5000)add(8,'Liquidity under $5K');else if(L>0&&L<20000)add(4,'Liquidity under $20K');
@@ -1356,9 +1370,10 @@ async function start(mint){
     if(tok!==loopTok)return;
     if(!pools.length)throw new Error('Could not read the pool balances.');
     const m=(meta&&meta.content&&meta.content.metadata)||{};
-    const c={key:'sol:'+mint,mint,chain:'solana',supply:Number(sup.value.uiAmountString),dec:Number(sup.value.decimals),pair:{priceUsd:0,baseToken:{symbol:m.symbol||short(mint),name:m.name||''}},
+    const c={key:'sol:'+mint,mint,chain:'solana',supplyOnChain:Number(sup.value.uiAmountString),supply:Number(sup.value.uiAmountString),dec:Number(sup.value.decimals),pair:{priceUsd:0,baseToken:{symbol:m.symbol||short(mint),name:m.name||''}},
       pools,skipped:disc.skipped,lastAt:0,open:false,lastWs:Date.now(),trades:[],sigs:new Set(),lq:[],bgq:[],busy:0,coverFrom:Date.now(),
       seed:{win:0,total:0,done:0,miss:0},lpOut:[],liqHist:[],hasTape:false};
+    resolveFomoSupply(c,disc.ds);
     cur=c;
     pools.forEach(poolCalc);mintRisk(c,mi);holderRisk(c,disc);
     emitPrice(c,null);
@@ -1448,11 +1463,19 @@ function updateHead(){
   const c=cur,el=$('#mcBig');if(!c||!el)return;
   const a=ticksOf(c);if(!a.length)return;
   let lp=null;for(let i=a.length-1;i>=0;i--){if(a[i].k!=='trade'){lp=a[i].p;break}}
-  const v=(c.lastPx||lp||a[a.length-1].p)*c.supply;
+  const px=c.lastPx||lp||a[a.length-1].p;
+  const v=px*mcSupply(c);
   if(c.lastMc!=null&&v!==c.lastMc)c.mcDir=v>c.lastMc?'up':'down';
   c.lastMc=v;el.className='mcnum '+(c.mcDir||'');
   el.textContent=fmtMc(v);
-  $('#mcLabel').textContent='MARKET CAP (price × on-chain supply)';
+  const fomoLbl=c.fomoSrc==='dex'?'Fomo-style · DexScreener FDV supply':c.fomoSrc==='launch-1b'?'Fomo-style · 1B launch supply (pump/bonk)':'Fomo-style · on-chain supply';
+  $('#mcLabel').textContent='MARKET CAP · '+fomoLbl;
+  const oc=$('#mcOnChain');
+  if(oc){
+    const on=c.supplyOnChain||c.supply,mcOn=px*(on||0);
+    const diff=mcSupply(c)&&on&&Math.abs(mcSupply(c)-on)/Math.max(on,mcSupply(c))>0.005;
+    oc.innerHTML=diff?`<span class="mcfomo">On-chain <b>${fmtMc(mcOn)}</b> · ${on.toLocaleString('en-US')} tokens · price × live RPC supply</span>`:'';
+  }
   $('#mcDelta').innerHTML=[['30S',30],['1M',60],['5M',300]].map(([l,s])=>{const d=change(c,s);return l+' '+(d==null?'<span class="flat">…</span>':pct(d,2))}).join(' · ');
   const lt=c.lastTradeAt||c.lastAt,sec=lt?(Date.now()-lt)/1000:null;
   $('#feed').innerHTML=`<span style="color:${c.open?'#00ff9d':'#ff0040'}">●</span> ${c.open?'Helius on-chain stream':'reconnecting…'} · last trade ${sec==null?'—':sec.toFixed(1)+'s'} ago`;
@@ -1663,7 +1686,7 @@ function ptBuy(){
   if(amt>pt.cash+1e-9)return ptMsg('Not enough USDC in the paper balance.');
   const fee=ptFee(),spent=Math.min(amt,pt.cash),tokens=spent*(1-fee)/cur.lastPx;
   if(!(tokens>0))return ptMsg('Amount is too small.');
-  const prev=pt.pos[cur.mint],now=Date.now(),px=cur.lastPx,mc=px*(cur.supply||0);
+  const prev=pt.pos[cur.mint],now=Date.now(),px=cur.lastPx,mc=px*(mcSupply(cur)||0);
   const pos=prev&&prev.tokens>0?{tokens:prev.tokens+tokens,cost:prev.cost+spent,entryPx:(prev.tokens*prev.entryPx+tokens*px)/(prev.tokens+tokens),t:prev.t}:{tokens,cost:spent,entryPx:px,t:now};
   pt.pos[cur.mint]=pos;pt.cash-=spent;
   pt.log.push({t:now,side:'buy',mint:cur.mint,sym:(cur.pair.baseToken&&cur.pair.baseToken.symbol)||'',amt:spent,tokens,px,mc,pnl:null,fee});
@@ -1673,7 +1696,7 @@ function ptSell(){
   if(!cur)return ptMsg('Load a coin first.');
   const pos=pt.pos[cur.mint];
   if(!pos||!(pos.tokens>0))return ptMsg('You have no position to sell.');
-  const fee=ptFee(),val=ptPosVal(cur,pos),proceeds=val*(1-fee),pnl=proceeds-pos.cost,px=pos.tokens>0?val/pos.tokens:(cur.lastPx||0),mc=(cur.lastPx||0)*(cur.supply||0);
+  const fee=ptFee(),val=ptPosVal(cur,pos),proceeds=val*(1-fee),pnl=proceeds-pos.cost,px=pos.tokens>0?val/pos.tokens:(cur.lastPx||0),mc=(cur.lastPx||0)*(mcSupply(cur)||0);
   pt.cash+=proceeds;delete pt.pos[cur.mint];
   pt.log.push({t:Date.now(),side:'sell',mint:cur.mint,sym:(cur.pair.baseToken&&cur.pair.baseToken.symbol)||'',amt:proceeds,tokens:pos.tokens,px,mc,pnl,fee});
   ptSave();ptMsg('');renderPt();drawChart();
@@ -1720,7 +1743,7 @@ function render(){
   if(!cur)return;
   const opts=[1,5,10,30,60].map(v=>`<option value="${v}">${v===60?'1m':v+'s'}</option>`).join('');
   $('#out').innerHTML=`<div class="tokhead"><span class="sym">${esc(cur.pair.baseToken.symbol)}</span><span>${esc(cur.pair.baseToken.name)}</span><span class="small-tag">${esc([...new Set(cur.pools.map(p=>p.name.toUpperCase()))].join(' · '))}</span></div><div class="mint">${esc(cur.mint)}</div><div class="grid" style="margin-top:14px"><section class="panel wide">
-      <div class="mcaphead"><div class="mcmain"><div class="mclabel" id="mcLabel">MARKET CAP</div><div class="mcnum" id="mcBig">—</div><div class="mcside"><div id="mcDelta"></div><div id="feed"></div></div></div><div class="statcol statcol-liq"><div class="mclabel">LIQUIDITY</div><div class="statnum" id="liqBig">—</div><div class="sub" id="liqNote"></div></div><div class="statcol"><div class="mclabel">VOLUME</div><div class="vrows" id="volRows"></div></div><div class="rugbox"><div class="rugttl">RUG-PULL RISK (ESTIMATE)</div><div id="rugGauge"></div><div class="rugnum" id="rugNum"></div><div class="rugwhy sub" id="rugWhy"></div></div></div>
+      <div class="mcaphead"><div class="mcmain"><div class="mclabel" id="mcLabel">MARKET CAP</div><div class="mcnum" id="mcBig">—</div><div class="mcside"><div id="mcOnChain"></div><div id="mcDelta"></div><div id="feed"></div></div></div><div class="statcol statcol-liq"><div class="mclabel">LIQUIDITY</div><div class="statnum" id="liqBig">—</div><div class="sub" id="liqNote"></div></div><div class="statcol"><div class="mclabel">VOLUME</div><div class="vrows" id="volRows"></div></div><div class="rugbox"><div class="rugttl">RUG-PULL RISK (ESTIMATE)</div><div id="rugGauge"></div><div class="rugnum" id="rugNum"></div><div class="rugwhy sub" id="rugWhy"></div></div></div>
       <div class="charthead">
         <h2>Market cap candles and locked forecasts</h2>
         <div class="tools">
@@ -1770,7 +1793,7 @@ function render(){
           <div class="logbox"><table id="aiLog"></table></div>
         </aside>
       </div>
-      <div class="sub charthelp" style="margin-top:10px">Drag to pan, scroll or pinch to zoom, double-click to reset, or use the buttons. The vertical axis is market cap (price times supply), so it reads as the value of the whole coin rather than the price of one token. The shaded candle on the right is still forming and moves with every live price tick until it closes. Wicks are the highest and lowest price seen inside the candle. A grey candle means the price did not move. Each dashed line is a locked prediction: it is made once, does not change until its timer ends, is then scored against the real price and written to the log, and a new one starts. The forecast is recent momentum plus recent volatility, so judge it by the log, not by how confident it looks.</div>
+      <div class="sub charthelp" style="margin-top:10px">Drag to pan, scroll or pinch to zoom, double-click to reset, or use the buttons. The vertical axis is Fomo-style market cap (price times FDV supply), so it reads as the value of the whole coin rather than the price of one token. The shaded candle on the right is still forming and moves with every live price tick until it closes. Wicks are the highest and lowest price seen inside the candle. A grey candle means the price did not move. Each dashed line is a locked prediction: it is made once, does not change until its timer ends, is then scored against the real price and written to the log, and a new one starts. The forecast is recent momentum plus recent volatility, so judge it by the log, not by how confident it looks.</div>
       <div class="safepanel" aria-label="Safety checks"><h2>Safety checks</h2><ul class="checks" id="safeList"></ul></div>
       <div id="paperPane">
         <div class="ptgrid">
@@ -1821,7 +1844,7 @@ let lastBucket=0,lastSol=0,lastSup=0;
 setInterval(()=>{
   if(!cur)return;
   if(Date.now()-lastSol>15000){lastSol=Date.now();loadSol()}
-  if(Date.now()-lastSup>60000){lastSup=Date.now();const c0=cur;rpc('getTokenSupply',[c0.mint,{commitment:'processed'}]).then(r=>{const v=Number(r.value.uiAmountString);if(c0===cur&&v>0)c0.supply=v}).catch(()=>{})}
+  if(Date.now()-lastSup>60000){lastSup=Date.now();const c0=cur;rpc('getTokenSupply',[c0.mint,{commitment:'processed'}]).then(r=>{const v=Number(r.value.uiAmountString);if(c0===cur&&v>0){c0.supplyOnChain=v;c0.supply=v;if(c0.fomoSrc==='on-chain')c0.supplyFomo=v}}).catch(()=>{})}
   watchdog();
   if(Date.now()-(cur.liqT||0)>5000){cur.liqT=Date.now();const q=quoteSolEq(cur);if(q>0)cur.liqHist.push({t:Date.now(),q});if(cur.liqHist.length>200)cur.liqHist.splice(0,cur.liqHist.length-200)}
   if(Date.now()-(cur.dsT||0)>60000){cur.dsT=Date.now();dexVolume(cur)}
