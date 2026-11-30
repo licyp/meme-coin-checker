@@ -12,3 +12,5 @@
 - **Tables:** Open positions and closed trades on-device; Export CSV includes both.
 - **Persistence:** `localStorage` key `mcc_paper` v2 (migrates old single-position format).
 - **Tests:** `node --check test/pt-paper-extract.mjs`, `node test/pt-paper-extract.mjs`, `node scripts/check-beta-html.mjs "beta v1.5.html"`.
+## beta v1.6
+- Steps 8-9 (built in Cursor): Scanner tab and Session monitor added on top of beta v1.5 paper trading.

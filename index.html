@@ -37,6 +37,21 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-cont
 body.tab-paper .predcol,body.tab-paper .safepanel,body.tab-paper .statcol-liq,body.tab-paper .charthelp{display:none !important}
 body.tab-paper .chartrow{grid-template-columns:1fr}
 body.tab-paper #paperPane{display:block}
+#scannerPane,#sessionPane{display:none;margin-top:12px;padding:14px 16px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+body.tab-scan #out,body.tab-scan footer{display:none}
+body.tab-scan #scannerPane{display:block}
+body.tab-session #out,body.tab-session footer{display:none}
+body.tab-session #sessionPane{display:block}
+.scanRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.scanRow:first-child{border-top:0}
+.scanRow:hover{background:var(--panel)}
+.scanMeta{font:12px var(--font-mono);color:var(--muted)}
+.scanScore{font:700 22px var(--font-head);min-width:3ch;text-align:right}
+.sessNote{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 12px;max-width:760px}
+.sessKv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 14px}
+.sessKv>div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.sessKv .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.sessKv .v{font:12px var(--font-mono);margin-top:4px}
 #paperPane{display:none;margin-top:16px;padding:14px 16px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 #paperPane .ptgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
 @media (max-width:600px){#paperPane .ptgrid{grid-template-columns:1fr}}
@@ -220,8 +235,27 @@ tr.pend td{color:var(--muted)}
   <div class="tabs" id="tabs" role="tablist">
     <button type="button" class="tab on" id="tabAnal" role="tab" aria-selected="true">Analytics</button>
     <button type="button" class="tab" id="tabPaper" role="tab" aria-selected="false">Paper trade</button>
+    <button type="button" class="tab" id="tabScan" role="tab" aria-selected="false">Scanner</button>
+    <button type="button" class="tab" id="tabSess" role="tab" aria-selected="false">Session</button>
   </div>
   <div id="status"></div>
+  <div id="scannerPane" aria-label="Coin scanner">
+    <h2 style="margin:0 0 8px">New Solana coins</h2>
+    <div class="sub" id="scanNote">Opens DexScreener latest and boosted lists (and pump.fun when the public feed responds). Up to 10 coins per scan, cached 60s. Scanning only runs while this tab is open and does not touch your live Helius websocket.</div>
+    <div class="sub" id="scanStatus" style="margin:8px 0"></div>
+    <div id="scanList"></div>
+  </div>
+  <div id="sessionPane" aria-label="Session monitor">
+    <h2 style="margin:0 0 8px">Paper session monitor</h2>
+    <p class="sessNote">Keeps every open paper position marked with stops, ladder and timer, including coins you are not viewing. One light poll per held coin in rotation (DexScreener price, not your websocket budget). <b>Only runs while this browser tab is open</b> — backgrounding the tab slows or pauses updates.</p>
+    <div class="aibtns" style="margin-bottom:10px">
+      <button type="button" class="aigo" id="sessStart">Start</button>
+      <button type="button" class="aistop" id="sessStop">Stop</button>
+    </div>
+    <div class="sessKv" id="sessKv"></div>
+    <div class="loghead">Held coins</div>
+    <div class="logbox scroll"><table class="pft" id="sessTbl"></table></div>
+  </div>
   <div id="out"><div class="empty"><b>Paste a mint address to start</b>Needs your free Helius key in the box above. Candles only draw for seconds that had a trade, like FOMO.</div></div>
   <footer>Market cap is the last traded price times on-chain supply, the same way FOMO works it out. Pools of unsupported types are listed as not counted instead of guessed. The rug-pull meter is an estimate, not a guarantee. This is a gamble, not advice.</footer>
 </div>
@@ -1739,19 +1773,27 @@ function ptOnRug(c){
   });
   if(uiTab==='paper')renderPt();
 }
-function ptMarkLive(c,px){
-  if(!(px>0)||!c)return;
-  const liq=mainLiq(c)||0;
-  (pt.open||[]).filter(o=>o.mint===c.mint).forEach(o=>{
-    o.lastPrice=px;o.lastLiq=liq;
+function ptApplyMark(mint,px,liq,rugCtx){
+  if(!(px>0)||!mint)return;
+  const L=liq!=null?liq:0;
+  const list=(pt.open||[]).filter(o=>o.mint===mint);
+  if(!list.length)return;
+  list.forEach(o=>{
+    o.lastPrice=px;o.lastLiq=L;
     if(o.peakPrice==null||px>o.peakPrice)o.peakPrice=px;
+    if(rugCtx&&rugCtx.rugged){
+      const val=rugCtx.val!=null?rugCtx.val:(o.tokens*px);
+      const epx=o.tokens>0?val/o.tokens:px;
+      ptFinishClose(o,'rug',epx,{rug:true});
+      return;
+    }
     if(o.regime==='scaleOut'){
       const gain=(px-o.entryFill)/o.entryFill*100;
       (pt.ladder||[]).slice().sort((a,b)=>a.atPct-b.atPct).forEach((rung,idx)=>{
         if((o.rungsHit||[]).indexOf(idx)>-1)return;
         if(gain<rung.atPct)return;
         const n=o.tokens0*rung.sellPct/100;
-        ptSellTokens(o,n,px,liq,'ladder +'+rung.atPct+'%');
+        ptSellTokens(o,n,px,L,'ladder +'+rung.atPct+'%');
         o.rungsHit=o.rungsHit||[];o.rungsHit.push(idx);
         if(o.tokens<=o.tokens0*1e-9)ptFinishClose(o,'ladder',px);
       });
@@ -1762,6 +1804,12 @@ function ptMarkLive(c,px){
     }
   });
   ptCheckHalt();
+  if(uiTab==='paper'){updatePtLive();renderPt()}
+  if(uiTab==='sess')renderSession();
+}
+function ptMarkLive(c,px){
+  if(!(px>0)||!c)return;
+  ptApplyMark(c.mint,px,mainLiq(c)||0,null);
 }
 function ptCloseExpired(){
   const cfg=ptCfg();if(!cfg.maxHoldMin||cfg.maxHoldMin<=0)return;
@@ -1952,21 +2000,194 @@ function bindPt(){
   renderPt();
 }
 function ptTick(){ptCloseExpired();if(cur&&cur.lastPx>0)ptMarkLive(cur,cur.lastPx)}
+/* ---------- scanner (DexScreener + RugCheck only; no Helius) ---------- */
+const SCAN_MAX=10,SCAN_CACHE_MS=60000;
+let SCAN={busy:false,list:[],cache:{},lastAt:0,note:'',timer:0};
+async function scanFetch(url){const r=await fetch(url);if(!r.ok)throw new Error(String(r.status));return r.json()}
+async function scanMints(){
+  const out=[];
+  const urls=['https://api.dexscreener.com/token-boosts/latest/v1','https://api.dexscreener.com/token-boosts/top/v1','https://api.dexscreener.com/token-profiles/latest/v1'];
+  for(const url of urls){
+    try{
+      const rows=await scanFetch(url);
+      (Array.isArray(rows)?rows:[]).forEach(r=>{if(r&&r.chainId==='solana'&&r.tokenAddress)out.push(r.tokenAddress)});
+    }catch(e){}
+  }
+  try{
+    const p=await scanFetch('https://frontend-api.pump.fun/coins?offset=0&limit=30&sort=created_timestamp&order=DESC&includeNsfw=false');
+    const rows=p&&(p.coins||p);
+    if(Array.isArray(rows))rows.forEach(c=>{const m=c.mint||c.address;if(m)out.push(m)});
+  }catch(e){}
+  return [...new Set(out)].slice(0,40);
+}
+function scanScoreLite(pair,rc){
+  let score=10,reasons=[];
+  const add=(pts,txt)=>{if(pts){score+=pts;reasons.push(txt)}};
+  if(rc&&rc.rugged){return{score:100,rugged:true,reasons:['RugCheck flagged rugged']}}
+  if(rc&&rc.scoreDanger!=null)add(Math.min(40,Math.round(rc.scoreDanger/3)),'RugCheck risk '+rc.scoreDanger);
+  if(rc&&rc.mintAuthority)add(30,'Mint authority live');
+  if(rc&&rc.freezeAuthority)add(25,'Freeze authority live');
+  const liq=pair&&pair.liquidity?num(pair.liquidity.usd):null;
+  const mc=num(pair&&pair.marketCap)||(pair&&pair.priceUsd&&pair.fdv?pair.fdv:null);
+  const px=num(pair&&pair.priceUsd);
+  if(liq!=null&&mc>0){const r=liq/mc*100;add(r<2?15:r<5?8:r<10?3:0,'Liq '+r.toFixed(1)+'% of mcap')}
+  if(liq!=null&&liq<5000)add(8,'Liquidity under $5K');
+  const ageMs=pair&&pair.pairCreatedAt?Date.now()-pair.pairCreatedAt:null;
+  if(ageMs!=null){const h=ageMs/3600000;add(h<1?10:h<6?6:h<24?3:0,'Age '+age(ageMs))}
+  score=Math.max(0,Math.min(100,score));
+  return{score,rugged:score>=95,reasons};
+}
+function bestPair(ds,mint){
+  const mine=(ds||[]).filter(p=>p.baseToken&&p.baseToken.address===mint);
+  if(!mine.length)return null;
+  return mine.reduce((a,b)=>((b.liquidity&&num(b.liquidity.usd))||0)>((a.liquidity&&num(a.liquidity.usd))||0)?b:a,mine[0]);
+}
+async function scanOne(mint){
+  const hit=SCAN.cache[mint];
+  if(hit&&Date.now()-hit.at<SCAN_CACHE_MS)return hit;
+  let pair=null,rc=null;
+  try{
+    const ds=await dexPairs(mint);pair=bestPair(ds,mint);
+    try{const r=await fetch('https://api.rugcheck.xyz/v1/tokens/'+mint+'/report/summary');if(r.ok)rc=await r.json()}catch(e){}
+  }catch(e){return{mint,err:e.message||'fetch failed',at:Date.now()}}
+  if(!pair)return{mint,err:'No DexScreener pair yet',at:Date.now()};
+  const sc=scanScoreLite(pair,rc);
+  const row={mint,at:Date.now(),sym:(pair.baseToken&&pair.baseToken.symbol)||short(mint),liq:num(pair.liquidity&&pair.liquidity.usd),mc:num(pair.marketCap)||num(pair.fdv),px:num(pair.priceUsd),age:pair.pairCreatedAt,score:sc.score,rugged:sc.rugged,why:sc.reasons.slice(0,2).join(' · ')};
+  SCAN.cache[mint]=row;return row;
+}
+async function scanRun(){
+  if(SCAN.busy||uiTab!=='scan')return;
+  SCAN.busy=true;
+  const st=$('#scanStatus');if(st)st.textContent='Scanning…';
+  try{
+    const mints=await scanMints();
+    const pick=mints.slice(0,SCAN_MAX);
+    const rows=await Promise.all(pick.map(m=>scanOne(m)));
+    SCAN.list=rows.filter(Boolean).sort((a,b)=>(a.score||99)-(b.score||99));
+    SCAN.lastAt=Date.now();
+    SCAN.note=pick.length?('Last scan '+clock(SCAN.lastAt)+' · '+pick.length+' coins'):'No candidates from feeds.';
+  }catch(e){SCAN.note=e.message||'Scan failed'}
+  finally{SCAN.busy=false;renderScanner();if(uiTab==='scan')SCAN.timer=setTimeout(scanRun,60000)}
+}
+function renderScanner(){
+  const st=$('#scanStatus');if(st)st.textContent=SCAN.note+(SCAN.busy?' · working…':'');
+  const box=$('#scanList');if(!box)return;
+  if(!SCAN.list.length){box.innerHTML='<div class="sub" style="padding:16px 0">No results yet. Open this tab to start scanning.</div>';return}
+  box.innerHTML=SCAN.list.map(r=>{
+    if(r.err)return `<div class="scanRow"><div><b>${esc(short(r.mint))}</b><div class="scanMeta">${esc(r.err)}</div></div><div class="scanScore flat">—</div></div>`;
+    const cls=r.score>=70?'bad':r.score>=40?'warn':'good';
+    return `<div class="scanRow" data-mint="${esc(r.mint)}" role="button" tabindex="0"><div><b>${esc(r.sym)}</b> <span class="small-tag">${esc(short(r.mint))}</span><div class="scanMeta">${usd(r.mc)} mcap · ${usd(r.liq)} liq · ${r.age?age(Date.now()-r.age):'—'} · ${esc(r.why||'')}</div></div><div class="scanScore ${cls}">${r.score}</div></div>`;
+  }).join('');
+  box.querySelectorAll('.scanRow[data-mint]').forEach(el=>{
+    const go=()=>{const m=el.dataset.mint;if(m){$('#addr').value=m;showTab('anal');check(m)}};
+    el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
+  });
+}
+function scanTabOpen(on){
+  clearTimeout(SCAN.timer);
+  if(on){renderScanner();scanRun()}else SCAN.busy=false;
+}
+/* ---------- session monitor (one DexScreener poll per tick; on-screen uses WS) ---------- */
+let SESS={on:false,timer:0,idx:0,marks:{},ticks:0,failed:0,startedAt:0};
+const SESS_POLL_MS=1500;
+function sessMints(){const s=new Set();(pt.open||[]).forEach(o=>{if(o.tokens>1e-12)s.add(o.mint)});return[...s]}
+function sessRebuildMarks(){
+  sessMints().forEach(m=>{
+    if(!SESS.marks[m])SESS.marks[m]={mint:m,at:0,px:null,liq:null,sym:'',src:'—'};
+    const o=(pt.open||[]).find(x=>x.mint===m);if(o&&o.sym)SESS.marks[m].sym=o.sym;
+  });
+  Object.keys(SESS.marks).forEach(m=>{if(!sessMints().includes(m))delete SESS.marks[m]});
+}
+async function sessPollMint(mint){
+  if(cur&&cur.mint===mint&&cur.lastPx>0){
+    const row=SESS.marks[mint]||{mint};
+    row.at=Date.now();row.px=cur.lastPx;row.liq=mainLiq(cur)||0;row.src='Helius live';
+    row.sym=(cur.pair&&cur.pair.baseToken&&cur.pair.baseToken.symbol)||row.sym;
+    SESS.marks[mint]=row;
+    ptApplyMark(mint,cur.lastPx,row.liq,isRugged(cur)?{rugged:true,val:ptMarkVal(ptOpenMint(mint),cur)}:null);
+    return row;
+  }
+  try{
+    const ds=await dexPairs(mint),pair=bestPair(ds,mint);
+    if(!pair)throw new Error('no pair');
+    const px=num(pair.priceUsd),liq=num(pair.liquidity&&pair.liquidity.usd)||0;
+    const row=SESS.marks[mint]||{mint};row.at=Date.now();row.px=px;row.liq=liq;row.src='DexScreener';
+    row.sym=(pair.baseToken&&pair.baseToken.symbol)||row.sym;
+    SESS.marks[mint]=row;
+    const rugged=liq<1000&&px>0&&(num(pair.marketCap)||0)>2000&&liq<(num(pair.marketCap)||0)*0.01;
+    ptApplyMark(mint,px,liq,rugged?{rugged:true,val:Math.min((ptOpenMint(mint)||{tokens:0}).tokens*px,liq)}:null);
+    return row;
+  }catch(e){SESS.failed++;return null}
+}
+async function sessTick(){
+  if(!SESS.on)return;
+  sessRebuildMarks();
+  const mints=sessMints();
+  if(!mints.length){renderSession();SESS.timer=setTimeout(sessTick,SESS_POLL_MS);return}
+  SESS.ticks++;
+  if(SESS.idx>=mints.length)SESS.idx=0;
+  const mint=mints[SESS.idx++];
+  await sessPollMint(mint);
+  renderSession();
+  SESS.timer=setTimeout(sessTick,SESS_POLL_MS);
+}
+function sessStart(){
+  if(SESS.on)return;
+  SESS.on=true;SESS.startedAt=Date.now();SESS.ticks=0;SESS.failed=0;SESS.idx=0;
+  sessRebuildMarks();renderSession();sessTick();
+}
+function sessStop(){
+  SESS.on=false;clearTimeout(SESS.timer);
+  const b=$('#sessStart'),s=$('#sessStop');
+  if(b)b.setAttribute('aria-pressed','true');if(s)s.setAttribute('aria-pressed','false');
+  renderSession();
+}
+function renderSession(){
+  const kv=$('#sessKv');if(kv){
+    const mints=sessMints(),mins=SESS.startedAt?(Date.now()-SESS.startedAt)/60000:0;
+    kv.innerHTML=[['Monitor',SESS.on?'LIVE':'stopped'],['Held mints',String(mints.length)],['Poll interval',SESS_POLL_MS+'ms'],['Ticks',String(SESS.ticks)],['Failed polls',String(SESS.failed)],['Session',mins<1?mins.toFixed(1)+'m':(mins/60).toFixed(1)+'h']].map(c=>`<div><div class="k">${c[0]}</div><div class="v">${esc(c[1])}</div></div>`).join('');
+  }
+  const t=$('#sessTbl');if(!t)return;
+  const mints=sessMints();
+  let h='<tr><th>Coin</th><th>Mark</th><th>Liq</th><th>Updated</th><th>Source</th></tr>';
+  mints.forEach(m=>{
+    const mk=SESS.marks[m]||{},o=ptOpenMint(m),age=mk.at?((Date.now()-mk.at)/1000).toFixed(0)+'s ago':'—';
+    h+=`<tr><td>${esc(mk.sym||short(m))}</td><td>${mk.px?price(mk.px):'—'}</td><td>${mk.liq!=null?usd(mk.liq):'—'}</td><td>${age}</td><td class="sub">${esc(mk.src||'—')}${o&&o.stopPrice?' · stop '+price(o.stopPrice):''}</td></tr>`;
+  });
+  if(!mints.length)h+='<tr><td colspan="5" class="sub">No open paper positions.</td></tr>';
+  t.innerHTML=h;
+  const b=$('#sessStart'),s=$('#sessStop');
+  if(b){b.classList.toggle('aigo',!SESS.on);b.disabled=SESS.on}
+  if(s){s.disabled=!SESS.on}
+}
+function bindSession(){
+  const a=$('#sessStart'),b=$('#sessStop');
+  if(a)a.onclick=()=>sessStart();
+  if(b)b.onclick=()=>sessStop();
+  renderSession();
+}
 let uiTab=store('mcc_tab')||'anal';
 function showTab(name){
-  uiTab=name==='paper'?'paper':'anal';
+  uiTab=(name==='paper'||name==='scan'||name==='sess')?name:'anal';
   store('mcc_tab',uiTab);
   document.body.classList.toggle('tab-paper',uiTab==='paper');
-  const a=$('#tabAnal'),p=$('#tabPaper');
-  if(a){a.classList.toggle('on',uiTab!=='paper');a.setAttribute('aria-selected',uiTab!=='paper'?'true':'false')}
-  if(p){p.classList.toggle('on',uiTab==='paper');p.setAttribute('aria-selected',uiTab==='paper'?'true':'false')}
+  document.body.classList.toggle('tab-scan',uiTab==='scan');
+  document.body.classList.toggle('tab-session',uiTab==='sess');
+  ['anal','paper','scan','sess'].forEach(id=>{
+    const el=$('#tab'+(id==='anal'?'Anal':id==='paper'?'Paper':id==='scan'?'Scan':'Sess'));
+    if(el){const on=uiTab===id;el.classList.toggle('on',on);el.setAttribute('aria-selected',on?'true':'false')}
+  });
+  scanTabOpen(uiTab==='scan');
   if(uiTab==='paper')renderPt();
-  if(cur)requestAnimationFrame(drawChart);
+  if(uiTab==='sess')renderSession();
+  if(cur&&uiTab==='anal')requestAnimationFrame(drawChart);
 }
 function bindTabs(){
-  const a=$('#tabAnal'),p=$('#tabPaper');
-  if(a)a.onclick=()=>showTab('anal');
-  if(p)p.onclick=()=>showTab('paper');
+  $('#tabAnal')&&($('#tabAnal').onclick=()=>showTab('anal'));
+  $('#tabPaper')&&($('#tabPaper').onclick=()=>showTab('paper'));
+  $('#tabScan')&&($('#tabScan').onclick=()=>showTab('scan'));
+  $('#tabSess')&&($('#tabSess').onclick=()=>showTab('sess'));
+  bindSession();
   showTab(uiTab);
 }
 function render(){
@@ -2117,7 +2338,7 @@ setInterval(()=>{
   if(Date.now()-(cur.dsT||0)>60000){cur.dsT=Date.now();dexVolume(cur)}
   {const s=alog[cur.key];if(s&&s.on)aiHolderTick(cur)}
   if(Date.now()-(cur.safePaint||0)>=15000){cur.safePaint=Date.now();renderSafe();safeKick(cur)}
-  predTick();aiTick();updateHead();ptTick();if(uiTab==='paper')renderPt();if(geo)updateQual(geo.cs);
+  predTick();aiTick();updateHead();ptTick();if(uiTab==='paper')renderPt();if(uiTab==='sess'&&SESS.on)renderSession();if(geo)updateQual(geo.cs);
   const ms=(Number($('#every').value)||5)*1000,b=Math.floor(Date.now()/ms),el=$('#cdown');
   if(el&&geo&&geo.live)el.textContent=`Live · candle closes in ${Math.ceil((ms-Date.now()%ms)/1000)}s`;
   if(b!==lastBucket){lastBucket=b;drawChart()}
