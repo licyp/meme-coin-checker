@@ -9,7 +9,7 @@ Solana meme-token lookup for learning: market cap, liquidity, safety checks, cha
 | **Version** | beta v1.5 (single file: `index.html`; prior export: `beta v1.5.html`) |
 | **Helius** | Free API key required ([how to get one](#get-a-helius-api-key)) |
 
-Longer product notes: [docs/VISION.md](docs/VISION.md).
+**Agents & contributors:** [AGENTS.md](AGENTS.md) (shared project definition). Longer notes: [docs/PROJECT.md](docs/PROJECT.md), [docs/VISION.md](docs/VISION.md).
 
 ---
 
@@ -87,9 +87,12 @@ Details and design goals: [docs/VISION.md](docs/VISION.md).
 ### Layout
 
 ```
-index.html      # Entire app (HTML + CSS + JS), beta v1.3
-docs/VISION.md  # Aim, audience, highlights
-.nojekyll       # Serves static HTML on GitHub Pages without Jekyll
+index.html           # Entire app (HTML + CSS + JS), beta v1.5
+beta v1.5.html       # Versioned export
+AGENTS.md            # Project definition for Cursor agents (read first)
+docs/PROJECT.md      # Extended project definition
+docs/VISION.md       # Vision summary
+.nojekyll            # Serves static HTML on GitHub Pages without Jekyll
 ```
 
 ### Run locally
