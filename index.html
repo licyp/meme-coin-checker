@@ -2384,7 +2384,44 @@ const AUTO_FILTER_DEF=Object.assign({},SCAN_FILTER_DEF,{maxRug:'60',minEntry:'48
 let autoFilters=Object.assign({},AUTO_FILTER_DEF,store(AUTO_FILTERS_KEY)||{});
 let AUTO_RUN=Object.assign({mode:'stopped',since:0,sessionTrades:0,dayAnchor:0,dayEq:0,frozen:false,confirmStop:0},store(AUTO_RUN_KEY)||{});
 const AUTO_CACHE=new Map();
-let AUTO={timer:0,busy:false,idx:0,rugDown:false,dsDown:false,backoff:0,brain:'',resetArm:0,heliusDelayed:false,heliusUnavailable:false,rugFailStreak:0,rugRetryAt:0,poolCache:{}};
+let AUTO={timer:0,busy:false,idx:0,rugDown:false,dsDown:false,backoff:0,brain:'',resetArm:0,heliusDelayed:false,heliusUnavailable:false,rugFailStreak:0,rugRetryAt:0,poolCache:{},solAt:0,skipUntil:{},skipFed:{}};
+const AUTO_SKIP_MS=300000;
+async function autoEnsureSol(){
+  const stale=!solUsd||!(solUsd>0)||Date.now()-(AUTO.solAt||0)>30000;
+  if(!stale)return true;
+  if(heliusKey()){try{if(await loadSol()&&solUsd>0){AUTO.solAt=Date.now();return true}}catch(e){}}
+  try{
+    const r=await fetch('https://lite-api.jup.ag/price/v3?ids='+encodeURIComponent(WSOL));
+    if(r.status===429){AUTO.backoff=Date.now()+30000;throw new Error('429')}
+    if(!r.ok)throw new Error(String(r.status));
+    const j=await r.json();
+    const row=(j&&(j[WSOL]||(j.data&&(j.data[WSOL]||j.data[WSOL.toLowerCase()]))))||null;
+    const px=num(row&&row.usdPrice);
+    if(px>10&&px<2000){solUsd=px;AUTO.solAt=Date.now();return true}
+  }catch(e){}
+  AUTO.solAt=Date.now();
+  return !!(solUsd>0);
+}
+function autoSkipMint(m){return AUTO.skipUntil[m]>Date.now()}
+function autoJupBlockReason(j){
+  if(!j)return'quote failed';
+  if(j.err==='no SOL price')return'no SOL price';
+  if(j.noBuy)return'no buy route';
+  if(j.noSell)return'no sell route';
+  if(j.roundTrip!=null&&j.ok===false)return'round trip '+j.roundTrip.toFixed(0)+'%';
+  if(j.buyImp!=null&&j.buyImp>50)return'price impact '+Math.round(j.buyImp)+'%';
+  if(j.err)return String(j.err);
+  return'Jupiter buy/sell test failed';
+}
+function autoRecordSkip(mint,sym,reason){
+  AUTO.skipUntil[mint]=Date.now()+AUTO_SKIP_MS;
+  const key=mint+'\0'+reason;
+  const fed=AUTO.skipFed[key];
+  if(fed&&Date.now()-fed<AUTO_SKIP_MS)return;
+  AUTO.skipFed[key]=Date.now();
+  autoFeed('skip',sym,reason,'');
+  autoSetBrain('skipped $'+sym+': '+reason);
+}
 function autoInpNum(el,def){const n=+(el&&el.value);return Number.isFinite(n)?n:def}
 function autoRugIsOutage(err,status){
   if(status===429)return true;
@@ -2552,7 +2589,8 @@ function autoHardBlock(mint,pair,rc,jup){
   if(t.b>25&&t.s===0)return'no sells in 1h';
   const mc=num(pair.marketCap)||num(pair.fdv);
   if(mc&&liq&&mc/liq>80)return'mcap vs liquidity';
-  if(!jup||jup.noBuy||jup.noSell||!jup.ok)return'Jupiter buy/sell test failed';
+  if(jup&&!jup.ok)return autoJupBlockReason(jup);
+  if(!jup)return'no SOL price';
   return '';
 }
 function autoRowFromScan(r){return r}
@@ -2648,6 +2686,7 @@ async function autoTryBuy(){
     await autoRugProbe();
     if(AUTO.rugDown)return;
   }
+  if(!(await autoEnsureSol())){autoSetBrain('waiting for SOL price');return}
   const cfg=autoCfg();
   if((aw.open||[]).length>=cfg.maxPos)return;
   if(AUTO_RUN.sessionTrades>=cfg.maxTrades)return;
@@ -2658,6 +2697,7 @@ async function autoTryBuy(){
   const ranked=[];
   for(const m of mints.slice(0,15)){
     if((aw.open||[]).some(o=>o.mint===m))continue;
+    if(autoSkipMint(m))continue;
     const last=(aw.closed||[]).find(x=>x.mint===m);
     if(last&&Date.now()-last.closedAt<cfg.cooldownMin*60000)continue;
     try{
@@ -2674,7 +2714,7 @@ async function autoTryBuy(){
   autoSetBrain('checking $'+pick.sym+' rug report…');
   const jup=await autoJupBuySell(pick.mint,Math.min(20,aw.cash*cfg.sizePct/100));
   const block=autoHardBlock(pick.mint,pick.pair,pick.rc,jup);
-  if(block){autoFeed('skip',pick.sym,block,'');autoSetBrain('skipped $'+pick.sym+': '+block);return}
+  if(block){autoRecordSkip(pick.mint,pick.sym,block);return}
   if(AUTO_RUN.mode!=='running')return;
   const size=Math.min(aw.cash,autoEquity()*cfg.sizePct/100);
   if(size<0.5)return;
@@ -2703,7 +2743,10 @@ async function autoTick(){
   try{
     const opens=aw.open||[];
     if(opens.length){const o=opens[AUTO.idx%opens.length];AUTO.idx++;await autoMarkOpen(o)}
-    if(AUTO_RUN.mode==='running'||AUTO_RUN.mode==='paused')autoManagePositions();
+    if(AUTO_RUN.mode==='running'||AUTO_RUN.mode==='paused'){
+      await autoEnsureSol();
+      autoManagePositions();
+    }
     if(AUTO_RUN.mode==='running'&&!inBackoff)await autoTryBuy();
     const eq=autoEquity();
     aw.eq=aw.eq||[];aw.eq.push([Date.now(),eq]);
