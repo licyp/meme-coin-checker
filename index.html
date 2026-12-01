@@ -47,6 +47,20 @@ body.tab-session #sessionPane{display:block}
 .scanRow:hover{background:var(--panel)}
 .scanMeta{font:12px var(--font-mono);color:var(--muted)}
 .scanScore{font:700 22px var(--font-head);min-width:3ch;text-align:right}
+.scanFilterBar{margin:12px 0 10px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.scanFilterHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.scanFilterTitle{font:700 11px var(--font-head);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.scanFilterReset{background:transparent;border:1px solid var(--line);color:var(--fg);padding:6px 12px;border-radius:6px;font:600 11px var(--font-head);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.scanFilterReset:hover{border-color:var(--muted);color:var(--accent)}
+.scanFilterGrid{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.scanFilt{display:grid;gap:4px;color:var(--muted);font-size:11px;flex:1 1 150px;min-width:130px}
+.scanFiltRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.scanFilt input,.scanFilt select{background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:7px 8px;border-radius:6px;font:12px var(--font-mono);min-width:0;width:4.5rem;flex:1 1 4.5rem}
+.scanFilt select{width:auto;flex:0 1 auto;font:12px var(--font-body);padding:7px 6px}
+.scanFiltLp input{max-width:5rem}
+.scanFiltHide{margin:10px 0 0;font-size:12px}
+.scanFilterCount{margin-top:8px;font:12px var(--font-mono);color:var(--muted)}
+@media (max-width:640px){.scanFilterGrid{max-width:100%}.scanFilt{flex:1 1 calc(50% - 8px);min-width:calc(50% - 8px)}}
 .sessNote{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 12px;max-width:760px}
 .sessKv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 14px}
 .sessKv>div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
@@ -243,6 +257,21 @@ tr.pend td{color:var(--muted)}
     <h2 style="margin:0 0 8px">New Solana coins</h2>
     <div class="sub" id="scanNote">Opens DexScreener latest and boosted lists (and pump.fun when the public feed responds). Up to 10 coins per scan, cached 60s. Scanning only runs while this tab is open and does not touch your live Helius websocket.</div>
     <div class="sub" id="scanStatus" style="margin:8px 0"></div>
+    <div id="scanFilterBar" class="scanFilterBar" aria-label="Requirements filters">
+      <div class="scanFilterHead">
+        <span class="scanFilterTitle">Requirements</span>
+        <button type="button" class="scanFilterReset" id="scanFilterReset">Reset</button>
+      </div>
+      <div class="scanFilterGrid">
+        <label class="scanFilt">MCAP (USD)<span class="scanFiltRow"><input id="sfMcapMin" type="text" inputmode="decimal" placeholder="min" autocomplete="off"><input id="sfMcapMax" type="text" inputmode="decimal" placeholder="max" autocomplete="off"></span></label>
+        <label class="scanFilt">Volume (USD)<span class="scanFiltRow"><input id="sfVolMin" type="text" inputmode="decimal" placeholder="min" autocomplete="off"><input id="sfVolMax" type="text" inputmode="decimal" placeholder="max" autocomplete="off"><select id="sfVolWin" aria-label="Volume window"><option value="m5">5m</option><option value="h1">1h</option><option value="h6">6h</option><option value="h24" selected>24h</option></select></span></label>
+        <label class="scanFilt">Liquidity (USD)<span class="scanFiltRow"><input id="sfLiqMin" type="text" inputmode="decimal" placeholder="min" autocomplete="off"><input id="sfLiqMax" type="text" inputmode="decimal" placeholder="max" autocomplete="off"></span></label>
+        <label class="scanFilt">Age<span class="scanFiltRow"><input id="sfAgeMin" type="text" inputmode="decimal" placeholder="min" autocomplete="off"><input id="sfAgeMax" type="text" inputmode="decimal" placeholder="max" autocomplete="off"><select id="sfAgeUnit" aria-label="Age unit"><option value="m" selected>min</option><option value="h">hours</option></select></span></label>
+        <label class="scanFilt scanFiltLp">LP locked (%)<span class="scanFiltRow"><input id="sfLpMin" type="text" inputmode="decimal" placeholder="min" autocomplete="off"></span></label>
+      </div>
+      <label class="chk scanFiltHide"><input id="sfHideLp" type="checkbox"> Hide coins with unknown lock</label>
+      <div id="scanFilterCount" class="scanFilterCount"></div>
+    </div>
     <div id="scanList"></div>
   </div>
   <div id="sessionPane" aria-label="Session monitor">
@@ -2001,8 +2030,81 @@ function bindPt(){
 }
 function ptTick(){ptCloseExpired();if(cur&&cur.lastPx>0)ptMarkLive(cur,cur.lastPx)}
 /* ---------- scanner (DexScreener + RugCheck only; no Helius) ---------- */
-const SCAN_MAX=10,SCAN_CACHE_MS=60000;
-let SCAN={busy:false,list:[],cache:{},lastAt:0,note:'',timer:0};
+const SCAN_MAX=10,SCAN_CACHE_MS=60000,SCAN_LP_CACHE_MS=600000;
+const SCAN_FILTERS_KEY='mcc_scan_filters';
+const SCAN_FILTER_DEF={mcapMin:'',mcapMax:'',volMin:'',volMax:'',volWin:'h24',liqMin:'',liqMax:'',ageMin:'',ageMax:'',ageUnit:'m',lpMin:'',hideUnknownLp:false};
+let scanFilters=Object.assign({},SCAN_FILTER_DEF,store(SCAN_FILTERS_KEY)||{});
+let SCAN={busy:false,list:[],cache:{},lpCache:{},lastAt:0,note:'',timer:0};
+function scanSaveFilters(){store(SCAN_FILTERS_KEY,scanFilters)}
+function scanVolOf(r){const w=scanFilters.volWin||'h24';if(w==='m5')return r.vol5m;if(w==='h1')return r.vol1h;if(w==='h6')return r.vol6h;return r.vol24h}
+function scanAgeToMs(v){const n=num(v);if(n==null||v==='')return null;const u=scanFilters.ageUnit==='h'?'h':'m';return u==='h'?n*3600000:n*60000}
+function scanBoundFail(val,loKey,hiKey){const f=scanFilters,lo=f[loKey],hi=f[hiKey];if(lo!==''&&lo!=null){const b=num(lo);if(b!=null&&(val==null||val<b))return true}if(hi!==''&&hi!=null){const b=num(hi);if(b!=null&&(val==null||val>b))return true}return false}
+function scanFilterActive(){const f=scanFilters;return!!(f.mcapMin||f.mcapMax||f.volMin||f.volMax||f.liqMin||f.liqMax||f.ageMin||f.ageMax||f.lpMin||f.hideUnknownLp)}
+function scanPassesFilter(r){
+  if(!scanFilterActive())return true;
+  if(r.err)return false;
+  if(scanBoundFail(r.mc,'mcapMin','mcapMax'))return false;
+  if(scanBoundFail(scanVolOf(r),'volMin','volMax'))return false;
+  if(scanBoundFail(r.liq,'liqMin','liqMax'))return false;
+  const ageMs=r.age!=null?Date.now()-r.age:null;
+  const aMin=scanAgeToMs(scanFilters.ageMin),aMax=scanAgeToMs(scanFilters.ageMax);
+  if(aMin!=null&&(ageMs==null||ageMs<aMin))return false;
+  if(aMax!=null&&(ageMs==null||ageMs>aMax))return false;
+  if(scanFilters.lpMin!==''){const lp=num(scanFilters.lpMin);if(lp!=null&&(r.lpLocked==null||r.lpLocked<lp))return false}
+  if(scanFilters.hideUnknownLp&&r.lpLocked==null)return false;
+  return true;
+}
+function scanLpLabel(r){return r.lpLocked==null?'LP ?':`LP ${r.lpLocked.toFixed(0)}%`}
+async function scanLpLocked(mint){
+  const hit=SCAN.lpCache[mint];
+  if(hit&&Date.now()-hit.at<SCAN_LP_CACHE_MS)return hit.pct;
+  let pct=null;
+  try{
+    const r=await fetch('https://api.rugcheck.xyz/v1/tokens/'+mint+'/report');
+    if(r.ok){const rc=await r.json();(rc.markets||[]).forEach(m=>{const lp=(m.lp&&m.lp.lpLockedPct)!=null?+m.lp.lpLockedPct:null;if(lp!=null&&(pct==null||lp>pct))pct=lp})}
+  }catch(e){}
+  SCAN.lpCache[mint]={at:Date.now(),pct};
+  return pct;
+}
+function scanReadFiltersFromDom(){
+  const g=id=>$(id);
+  scanFilters.mcapMin=(g('#sfMcapMin')&&g('#sfMcapMin').value.trim())||'';
+  scanFilters.mcapMax=(g('#sfMcapMax')&&g('#sfMcapMax').value.trim())||'';
+  scanFilters.volMin=(g('#sfVolMin')&&g('#sfVolMin').value.trim())||'';
+  scanFilters.volMax=(g('#sfVolMax')&&g('#sfVolMax').value.trim())||'';
+  scanFilters.volWin=(g('#sfVolWin')&&g('#sfVolWin').value)||'h24';
+  scanFilters.liqMin=(g('#sfLiqMin')&&g('#sfLiqMin').value.trim())||'';
+  scanFilters.liqMax=(g('#sfLiqMax')&&g('#sfLiqMax').value.trim())||'';
+  scanFilters.ageMin=(g('#sfAgeMin')&&g('#sfAgeMin').value.trim())||'';
+  scanFilters.ageMax=(g('#sfAgeMax')&&g('#sfAgeMax').value.trim())||'';
+  scanFilters.ageUnit=(g('#sfAgeUnit')&&g('#sfAgeUnit').value)||'m';
+  scanFilters.lpMin=(g('#sfLpMin')&&g('#sfLpMin').value.trim())||'';
+  scanFilters.hideUnknownLp=!!(g('#sfHideLp')&&g('#sfHideLp').checked);
+  scanSaveFilters();
+}
+function scanWriteFiltersToDom(){
+  const f=scanFilters,set=(id,v)=>{const el=$(id);if(el)el.value=v==null?'':v};
+  set('#sfMcapMin',f.mcapMin);set('#sfMcapMax',f.mcapMax);set('#sfVolMin',f.volMin);set('#sfVolMax',f.volMax);
+  if($('#sfVolWin'))$('#sfVolWin').value=f.volWin||'h24';
+  set('#sfLiqMin',f.liqMin);set('#sfLiqMax',f.liqMax);set('#sfAgeMin',f.ageMin);set('#sfAgeMax',f.ageMax);
+  if($('#sfAgeUnit'))$('#sfAgeUnit').value=f.ageUnit==='h'?'h':'m';
+  set('#sfLpMin',f.lpMin);
+  if($('#sfHideLp'))$('#sfHideLp').checked=!!f.hideUnknownLp;
+}
+function scanFilterReset(){
+  scanFilters=Object.assign({},SCAN_FILTER_DEF);
+  scanSaveFilters();
+  scanWriteFiltersToDom();
+  renderScanner();
+}
+function bindScanFilters(){
+  scanWriteFiltersToDom();
+  const bar=$('#scanFilterBar');if(!bar||bar.dataset.bound)return;
+  bar.dataset.bound='1';
+  const onCh=()=>{scanReadFiltersFromDom();renderScanner()};
+  bar.querySelectorAll('input,select').forEach(el=>{el.addEventListener('input',onCh);el.addEventListener('change',onCh)});
+  const rs=$('#scanFilterReset');if(rs)rs.onclick=scanFilterReset;
+}
 async function scanFetch(url){const r=await fetch(url);if(!r.ok)throw new Error(String(r.status));return r.json()}
 async function scanMints(){
   const out=[];
@@ -2052,7 +2154,9 @@ async function scanOne(mint){
   }catch(e){return{mint,err:e.message||'fetch failed',at:Date.now()}}
   if(!pair)return{mint,err:'No DexScreener pair yet',at:Date.now()};
   const sc=scanScoreLite(pair,rc);
-  const row={mint,at:Date.now(),sym:(pair.baseToken&&pair.baseToken.symbol)||short(mint),liq:num(pair.liquidity&&pair.liquidity.usd),mc:num(pair.marketCap)||num(pair.fdv),px:num(pair.priceUsd),age:pair.pairCreatedAt,score:sc.score,rugged:sc.rugged,why:sc.reasons.slice(0,2).join(' · ')};
+  const vol=pair.volume||{};
+  const lpLocked=await scanLpLocked(mint);
+  const row={mint,at:Date.now(),sym:(pair.baseToken&&pair.baseToken.symbol)||short(mint),liq:num(pair.liquidity&&pair.liquidity.usd),mc:num(pair.marketCap)||num(pair.fdv),px:num(pair.priceUsd),age:pair.pairCreatedAt,vol5m:num(vol.m5),vol1h:num(vol.h1),vol6h:num(vol.h6),vol24h:num(vol.h24),lpLocked,score:sc.score,rugged:sc.rugged,why:sc.reasons.slice(0,2).join(' · ')};
   SCAN.cache[mint]=row;return row;
 }
 async function scanRun(){
@@ -2072,11 +2176,16 @@ async function scanRun(){
 function renderScanner(){
   const st=$('#scanStatus');if(st)st.textContent=SCAN.note+(SCAN.busy?' · working…':'');
   const box=$('#scanList');if(!box)return;
+  const total=SCAN.list.length;
+  const visible=SCAN.list.filter(scanPassesFilter);
+  const cnt=$('#scanFilterCount');
+  if(cnt)cnt.textContent=total?`Showing ${visible.length} of ${total} coins`:'';
   if(!SCAN.list.length){box.innerHTML='<div class="sub" style="padding:16px 0">No results yet. Open this tab to start scanning.</div>';return}
-  box.innerHTML=SCAN.list.map(r=>{
+  if(!visible.length){box.innerHTML='<div class="sub" style="padding:16px 0">No coins match the current filters.</div>';return}
+  box.innerHTML=visible.map(r=>{
     if(r.err)return `<div class="scanRow"><div><b>${esc(short(r.mint))}</b><div class="scanMeta">${esc(r.err)}</div></div><div class="scanScore flat">—</div></div>`;
     const cls=r.score>=70?'bad':r.score>=40?'warn':'good';
-    return `<div class="scanRow" data-mint="${esc(r.mint)}" role="button" tabindex="0"><div><b>${esc(r.sym)}</b> <span class="small-tag">${esc(short(r.mint))}</span><div class="scanMeta">${usd(r.mc)} mcap · ${usd(r.liq)} liq · ${r.age?age(Date.now()-r.age):'—'} · ${esc(r.why||'')}</div></div><div class="scanScore ${cls}">${r.score}</div></div>`;
+    return `<div class="scanRow" data-mint="${esc(r.mint)}" role="button" tabindex="0"><div><b>${esc(r.sym)}</b> <span class="small-tag">${esc(short(r.mint))}</span> <span class="small-tag">${esc(scanLpLabel(r))}</span><div class="scanMeta">${usd(r.mc)} mcap · ${usd(r.liq)} liq · ${r.age?age(Date.now()-r.age):'—'} · ${esc(r.why||'')}</div></div><div class="scanScore ${cls}">${r.score}</div></div>`;
   }).join('');
   box.querySelectorAll('.scanRow[data-mint]').forEach(el=>{
     const go=()=>{const m=el.dataset.mint;if(m){$('#addr').value=m;showTab('anal');check(m)}};
@@ -2322,7 +2431,7 @@ function render(){
 function check(t){const m=String(t||'').match(/[1-9A-HJ-NP-Za-km-z]{32,44}/);if(!m){setStatus('Paste a Solana token mint address.');return}$('#addr').value=m[0];start(m[0])}
 {const re=$('#rpc');re.value=store('mcc_rpc')||'';re.onchange=()=>{store('mcc_rpc',re.value.trim());if(cur)start(cur.mint)}}
 $('#go').onclick=()=>check($('#addr').value);
-bindTabs();loadGbp();
+bindTabs();bindScanFilters();loadGbp();
 $('#addr').addEventListener('keydown',e=>{if(e.key==='Enter')check($('#addr').value)});
 $('#addr').addEventListener('paste',()=>setTimeout(()=>check($('#addr').value),0));
 $('#auto').onchange=()=>{if($('#auto').checked){if(cur)start(cur.mint)}else{loopTok++;closeSocks();setStatus('Paused.')}};
