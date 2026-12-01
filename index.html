@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Meme Coin Checker</title>
+<title>Meme Coin Checker · beta v1.8 auto</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -42,6 +42,47 @@ body.tab-scan #out,body.tab-scan footer{display:none}
 body.tab-scan #scannerPane{display:block}
 body.tab-session #out,body.tab-session footer{display:none}
 body.tab-session #sessionPane{display:block}
+body.tab-auto #out,body.tab-auto footer,body.tab-auto #scannerPane,body.tab-auto #sessionPane{display:none !important}
+body.tab-auto #autoPane{display:block}
+#autoPane{display:none;margin-top:12px}
+.autoTop{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.autoCtrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.autoPill{font:700 11px var(--font-head);letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.autoPill.run{border-color:var(--good);color:var(--good);box-shadow:0 0 12px rgba(0,230,118,.25)}
+.autoPill.pause{border-color:var(--warn);color:var(--warn)}
+.autoPill.stop{border-color:var(--muted);color:var(--muted)}
+.autoBanner{margin:0 0 12px;padding:10px 12px;border-radius:8px;border:1px solid var(--bad);background:rgba(255,31,61,.08);font-size:13px;display:none}
+.autoBanner.on{display:block}
+.autoBanner.warn{border-color:var(--warn);background:rgba(255,179,0,.1)}
+.autoWallet{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.autoEq{font:600 clamp(28px,6vw,42px)/1.05 var(--font-mono);font-variant-numeric:tabular-nums}
+.autoSub{font:12px var(--font-mono);color:var(--muted);margin-top:6px}
+.autoMini{height:72px;margin:10px 0 0;border-radius:8px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.autoMini svg{width:100%;height:100%;display:block}
+.autoGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-bottom:12px}
+.autoCard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 4px 24px rgba(0,0,0,.35)}
+.autoCard.held{border-color:rgba(0,230,118,.45)}
+.autoCard .r1{display:flex;align-items:center;gap:8px;font:700 14px var(--font-head)}
+.autoCard .r1 em{margin-left:auto;font-style:normal;font:600 16px var(--font-mono)}
+.autoCard .r2{display:flex;justify-content:space-between;font:11px var(--font-mono);color:var(--muted);margin-top:6px;gap:8px;flex-wrap:wrap}
+.autoIco{width:28px;height:28px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font:700 11px var(--font-mono);overflow:hidden;flex:none}
+.autoIco img{width:100%;height:100%;object-fit:cover}
+.autoFree{border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted);font:12px var(--font-mono);min-height:120px;display:grid;place-items:center}
+.autoBrain{font:12px var(--font-mono);color:var(--fg);padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+.autoFeed{max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.autoFi{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line);font:12px var(--font-mono)}
+.autoFi b{font-weight:600}
+.autoFi small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.autoSet{margin-top:12px;padding:14px 16px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+.autoSet summary{cursor:pointer;font:700 11px var(--font-head);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.autoKv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 12px}
+.autoKv>div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.autoKv .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.autoKv .v{font:12px var(--font-mono);margin-top:4px}
+.autoScoreTip{position:relative;display:inline-block;cursor:help;border-bottom:1px dotted var(--muted)}
+.autoScoreTip:hover .autoScorePop,.autoScoreTip:focus-within .autoScorePop{display:block}
+.autoScorePop{display:none;position:absolute;z-index:5;left:0;top:100%;margin-top:4px;min-width:200px;max-width:280px;padding:8px 10px;background:#0a0e12;border:1px solid var(--line);border-radius:8px;font:11px var(--font-mono);box-shadow:0 8px 24px #000c}
+@media(max-width:640px){.autoGrid{grid-template-columns:1fr}}
 .scanRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .scanRow:first-child{border-top:0}
 .scanRow:hover{background:var(--panel)}
@@ -251,6 +292,7 @@ tr.pend td{color:var(--muted)}
     <button type="button" class="tab" id="tabPaper" role="tab" aria-selected="false">Paper trade</button>
     <button type="button" class="tab" id="tabScan" role="tab" aria-selected="false">Scanner</button>
     <button type="button" class="tab" id="tabSess" role="tab" aria-selected="false">Session</button>
+    <button type="button" class="tab" id="tabAuto" role="tab" aria-selected="false">Auto trader</button>
   </div>
   <div id="status"></div>
   <div id="scannerPane" aria-label="Coin scanner">
@@ -273,6 +315,42 @@ tr.pend td{color:var(--muted)}
       <div id="scanFilterCount" class="scanFilterCount"></div>
     </div>
     <div id="scanList"></div>
+  </div>
+  <div id="autoPane" aria-label="Paper auto trader">
+    <h2 style="margin:0 0 6px">Auto trader <span class="small-tag">PAPER ONLY</span></h2>
+    <p class="sessNote" style="margin-top:0">Finds Solana meme coins from our Scanner feeds, scores entries, and paper-buys or paper-sells on rules you set. Nothing signs or sends a transaction. <b>Runs only while this tab is open</b>; hiding the page pauses loops.</p>
+    <div class="autoBanner" id="autoBanner"></div>
+    <div class="autoTop">
+      <div class="autoCtrls">
+        <button type="button" class="aigo" id="autoStart">Start</button>
+        <button type="button" class="ghost" id="autoPause" disabled>Pause</button>
+        <button type="button" class="aistop" id="autoStop" disabled>Stop</button>
+        <span class="autoPill stop" id="autoPill">Stopped</span>
+        <span class="sub" id="autoRunFor">—</span>
+      </div>
+      <div class="sub" id="autoHeliusNote"></div>
+    </div>
+    <div class="autoBrain" id="autoBrain">BRAIN · idle</div>
+    <div class="autoWallet">
+      <div class="mclabel">AUTO PAPER EQUITY</div>
+      <div class="autoEq" id="autoEqBig">—</div>
+      <div class="autoSub" id="autoEqSub">—</div>
+      <div class="autoMini"><svg id="autoEqChart" aria-hidden="true"></svg></div>
+      <div class="autoKv" id="autoKv"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+        <button type="button" class="ghost" id="autoExport">Export CSV</button>
+        <button type="button" class="ghost" id="autoReset">Reset auto wallet</button>
+      </div>
+    </div>
+    <div class="autoGrid" id="autoCards"></div>
+    <div class="loghead">Trade log</div>
+    <div class="logbox scroll"><table class="pft" id="autoLogTbl"></table></div>
+    <div class="loghead">Activity</div>
+    <div class="autoFeed" id="autoFeed"></div>
+    <details class="autoSet" id="autoSetBox">
+      <summary>Limits and filters</summary>
+      <main id="autoSettingsRoot"></main>
+    </details>
   </div>
   <div id="sessionPane" aria-label="Session monitor">
     <h2 style="margin:0 0 8px">Paper session monitor</h2>
@@ -2037,21 +2115,44 @@ let scanFilters=Object.assign({},SCAN_FILTER_DEF,store(SCAN_FILTERS_KEY)||{});
 let SCAN={busy:false,list:[],cache:{},lpCache:{},lastAt:0,note:'',timer:0};
 function scanSaveFilters(){store(SCAN_FILTERS_KEY,scanFilters)}
 function scanVolOf(r){const w=scanFilters.volWin||'h24';if(w==='m5')return r.vol5m;if(w==='h1')return r.vol1h;if(w==='h6')return r.vol6h;return r.vol24h}
-function scanAgeToMs(v){const n=num(v);if(n==null||v==='')return null;const u=scanFilters.ageUnit==='h'?'h':'m';return u==='h'?n*3600000:n*60000}
-function scanBoundFail(val,loKey,hiKey){const f=scanFilters,lo=f[loKey],hi=f[hiKey];if(lo!==''&&lo!=null){const b=num(lo);if(b!=null&&(val==null||val<b))return true}if(hi!==''&&hi!=null){const b=num(hi);if(b!=null&&(val==null||val>b))return true}return false}
-function scanFilterActive(){const f=scanFilters;return!!(f.mcapMin||f.mcapMax||f.volMin||f.volMax||f.liqMin||f.liqMax||f.ageMin||f.ageMax||f.lpMin||f.hideUnknownLp)}
-function scanPassesFilter(r){
-  if(!scanFilterActive())return true;
+function scanAgeToMs(v,filters){const n=num(v);if(n==null||v==='')return null;const f=filters||scanFilters,u=f.ageUnit==='h'?'h':'m';return u==='h'?n*3600000:n*60000}
+/* RugCheck summary: score_normalised 0 (safest) – 100 (riskiest); risks[] with name + level; mint/freeze from token or risks */
+function mccRugParsed(rc){
+  if(!rc)return{dangerRisks:[],rugScore:null,mintAuthority:null,freezeAuthority:null,lpLockedPct:null,rugged:false};
+  const risks=Array.isArray(rc.risks)?rc.risks:[];
+  const dangerRisks=risks.filter(x=>String(x.level||'').toLowerCase()==='danger').map(x=>String(x.name||'').trim()).filter(Boolean);
+  const has=r=>risks.some(x=>r.test(String(x.name||'')));
+  const mintAuthority=rc.mintAuthority!=null?!!rc.mintAuthority:(rc.token&&rc.token.mintAuthority!=null?!!rc.token.mintAuthority:has(/mint authority/i));
+  const freezeAuthority=rc.freezeAuthority!=null?!!rc.freezeAuthority:(rc.token&&rc.token.freezeAuthority!=null?!!rc.token.freezeAuthority:has(/freeze authority/i));
+  let lpLockedPct=rc.lpLockedPct!=null?+rc.lpLockedPct:null;
+  if(lpLockedPct==null&&(rc.markets||[]).length){let lock=0,tot=0;(rc.markets||[]).forEach(m=>{const lp=m.lp||{},liq=(+lp.quoteUSD||0)+(+lp.baseUSD||0);if(liq>0&&lp.lpLockedPct!=null){lock+=liq*+lp.lpLockedPct;tot+=liq}});if(tot>0)lpLockedPct=lock/tot}
+  const rugScore=rc.score_normalised!=null?+rc.score_normalised:(rc.score!=null?+rc.score:null);
+  return{dangerRisks,mintAuthority,freezeAuthority,lpLockedPct,rugScore,rugged:!!rc.rugged||dangerRisks.length>0};
+}
+function mccRugRiskPoints(rc){
+  const p=mccRugParsed(rc);
+  if(p.rugged)return 40;
+  if(p.rugScore!=null)return Math.min(40,Math.round(p.rugScore*0.4));
+  return 0;
+}
+function scanBoundFail(val,loKey,hiKey,filters){const f=filters||scanFilters,lo=f[loKey],hi=f[hiKey];if(lo!==''&&lo!=null){const b=num(lo);if(b!=null&&(val==null||val<b))return true}if(hi!==''&&hi!=null){const b=num(hi);if(b!=null&&(val==null||val>b))return true}return false}
+function scanFilterActive(filters){const f=filters||scanFilters;return!!(f.mcapMin||f.mcapMax||f.volMin||f.volMax||f.liqMin||f.liqMax||f.ageMin||f.ageMax||f.lpMin||f.hideUnknownLp||f.maxRug!=null&&f.maxRug!==''||f.minEntry!=null&&f.minEntry!=='')}
+function scanVolOfRow(r,filters){const w=(filters||scanFilters).volWin||'h24';if(w==='m5')return r.vol5m;if(w==='h1')return r.vol1h;if(w==='h6')return r.vol6h;return r.vol24h}
+function scanPassesFilter(r,filters){
+  const f=filters||scanFilters;
+  if(!scanFilterActive(f))return true;
   if(r.err)return false;
-  if(scanBoundFail(r.mc,'mcapMin','mcapMax'))return false;
-  if(scanBoundFail(scanVolOf(r),'volMin','volMax'))return false;
-  if(scanBoundFail(r.liq,'liqMin','liqMax'))return false;
+  if(scanBoundFail(r.mc,'mcapMin','mcapMax',f))return false;
+  if(scanBoundFail(scanVolOfRow(r,f),'volMin','volMax',f))return false;
+  if(scanBoundFail(r.liq,'liqMin','liqMax',f))return false;
   const ageMs=r.age!=null?Date.now()-r.age:null;
-  const aMin=scanAgeToMs(scanFilters.ageMin),aMax=scanAgeToMs(scanFilters.ageMax);
+  const aMin=scanAgeToMs(f.ageMin,f),aMax=scanAgeToMs(f.ageMax,f);
   if(aMin!=null&&(ageMs==null||ageMs<aMin))return false;
   if(aMax!=null&&(ageMs==null||ageMs>aMax))return false;
-  if(scanFilters.lpMin!==''){const lp=num(scanFilters.lpMin);if(lp!=null&&(r.lpLocked==null||r.lpLocked<lp))return false}
-  if(scanFilters.hideUnknownLp&&r.lpLocked==null)return false;
+  if(f.lpMin!==''){const lp=num(f.lpMin);if(lp!=null&&(r.lpLocked==null||r.lpLocked<lp))return false}
+  if(f.hideUnknownLp&&r.lpLocked==null)return false;
+  const maxRug=num(f.maxRug);if(maxRug!=null&&f.maxRug!==''&&(r.rugScore==null||r.rugScore>maxRug))return false;
+  const minE=num(f.minEntry);if(minE!=null&&f.minEntry!==''&&(r.entryScore==null||r.entryScore<minE))return false;
   return true;
 }
 function scanLpLabel(r){return r.lpLocked==null?'LP ?':`LP ${r.lpLocked.toFixed(0)}%`}
@@ -2125,10 +2226,11 @@ async function scanMints(){
 function scanScoreLite(pair,rc){
   let score=10,reasons=[];
   const add=(pts,txt)=>{if(pts){score+=pts;reasons.push(txt)}};
-  if(rc&&rc.rugged){return{score:100,rugged:true,reasons:['RugCheck flagged rugged']}}
-  if(rc&&rc.scoreDanger!=null)add(Math.min(40,Math.round(rc.scoreDanger/3)),'RugCheck risk '+rc.scoreDanger);
-  if(rc&&rc.mintAuthority)add(30,'Mint authority live');
-  if(rc&&rc.freezeAuthority)add(25,'Freeze authority live');
+  const rug=mccRugParsed(rc);
+  if(rug.rugged)return{score:100,rugged:true,reasons:['RugCheck danger risk']};
+  if(rug.rugScore!=null)add(mccRugRiskPoints(rc),'RugCheck score '+rug.rugScore.toFixed(0));
+  if(rug.mintAuthority)add(30,'Mint authority live');
+  if(rug.freezeAuthority)add(25,'Freeze authority live');
   const liq=pair&&pair.liquidity?num(pair.liquidity.usd):null;
   const mc=num(pair&&pair.marketCap)||(pair&&pair.priceUsd&&pair.fdv?pair.fdv:null);
   const px=num(pair&&pair.priceUsd);
@@ -2275,20 +2377,519 @@ function bindSession(){
   if(b)b.onclick=()=>sessStop();
   renderSession();
 }
+/* ---------- auto paper trader (mcc_auto_*) ---------- */
+const AUTO_WALLET_KEY='mcc_auto_wallet',AUTO_CFG_KEY='mcc_auto_cfg',AUTO_FILTERS_KEY='mcc_auto_filters',AUTO_RUN_KEY='mcc_auto_run';
+const AUTO_DEF_CFG={maxPos:3,maxTrades:20,sizePct:20,tp:30,sl:10,bePct:15,timeStopMin:20,cooldownMin:30,dailyKillPct:15,maxRug:60,minEntry:48,autoFee:true,flatFee:1.5,reclaimRent:false};
+const AUTO_FILTER_DEF=Object.assign({},SCAN_FILTER_DEF,{maxRug:'60',minEntry:'48'});
+let autoFilters=Object.assign({},AUTO_FILTER_DEF,store(AUTO_FILTERS_KEY)||{});
+let AUTO_RUN=Object.assign({mode:'stopped',since:0,sessionTrades:0,dayAnchor:0,dayEq:0,frozen:false,confirmStop:0},store(AUTO_RUN_KEY)||{});
+const AUTO_CACHE=new Map();
+let AUTO={timer:0,busy:false,idx:0,rugDown:false,dsDown:false,backoff:0,brain:'',resetArm:0,heliusDelayed:false,heliusUnavailable:false,rugFailStreak:0,rugRetryAt:0,poolCache:{}};
+function autoInpNum(el,def){const n=+(el&&el.value);return Number.isFinite(n)?n:def}
+function autoRugIsOutage(err,status){
+  if(status===429)return true;
+  if(status>=500)return true;
+  if(err&&(err.name==='TypeError'||/fetch|network|Failed/i.test(String(err.message||err))))return true;
+  return false;
+}
+async function autoFetchMarket(url){
+  try{
+    const r=await fetch(url);
+    if(r.status===429){AUTO.backoff=Date.now()+30000;throw new Error('429')}
+    if(!r.ok)throw new Error(String(r.status));
+    return await r.json();
+  }catch(e){
+    if(/dexscreener/i.test(url))AUTO.dsDown=true;
+    throw e;
+  }
+}
+function autoSaveRun(){store(AUTO_RUN_KEY,{mode:AUTO_RUN.mode,since:AUTO_RUN.since,sessionTrades:AUTO_RUN.sessionTrades,dayAnchor:AUTO_RUN.dayAnchor,dayEq:AUTO_RUN.dayEq,frozen:AUTO_RUN.frozen})}
+function autoCfg(){const c=store(AUTO_CFG_KEY)||{};return Object.assign({},AUTO_DEF_CFG,c)}
+function autoSaveCfg(v){store(AUTO_CFG_KEY,Object.assign({},AUTO_DEF_CFG,v))}
+function autoSaveFilters(){store(AUTO_FILTERS_KEY,autoFilters)}
+function autoMigrate(d){
+  const start=d.start>0?+d.start:100;
+  return Object.assign({v:1,start,cash:d.cash!=null?+d.cash:start,peak:d.peak!=null?+d.peak:start,open:Array.isArray(d.open)?d.open:[],closed:Array.isArray(d.closed)?d.closed.slice(0,400):[],heldMints:Array.isArray(d.heldMints)?d.heldMints:[],eq:Array.isArray(d.eq)?d.eq:[[Date.now(),start]],feed:Array.isArray(d.feed)?d.feed.slice(0,80):[]},d);
+}
+let aw=autoMigrate(store(AUTO_WALLET_KEY)||{start:100,cash:100,peak:100});
+if(!(aw.start>0)){aw.start=100;aw.cash=100;aw.peak=100}
+function autoSaveWallet(){store(AUTO_WALLET_KEY,{v:1,start:aw.start,cash:+(+aw.cash).toFixed(6),peak:aw.peak,open:aw.open,closed:aw.closed,heldMints:aw.heldMints,eq:aw.eq.slice(-400),feed:aw.feed})}
+function autoDur(ms){const s=Math.max(0,Math.floor(ms/1000));if(s<60)return s+'s';if(s<3600)return Math.floor(s/60)+'m';return Math.floor(s/3600)+'h '+(Math.floor(s%3600/60)||'')+'m'}
+function autoIcon(img,sym){const s=esc(String(sym||'?').slice(0,1));return img?`<span class="autoIco"><img src="${esc(img)}" alt="" onerror="this.parentElement.textContent='${s}'"></span>`:`<span class="autoIco">${s}</span>`}
+function autoPairCtx(pair){
+  const dex=(pair&&pair.dexId)||'unknown';
+  return{pair,lastPx:num(pair&&pair.priceUsd)||0,supply:1,dec:6,pools:[{name:String(dex),type:'cp',prog:0}],mint:(pair&&pair.baseToken&&pair.baseToken.address)||''};
+}
+function autoFeePct(pair){
+  const cfg=autoCfg();
+  if(cfg.autoFee&&pair){
+    const c=autoPairCtx(pair);
+    const v=ptDexVenue(c);
+    return v.pct/100;
+  }
+  return cfg.flatFee/100;
+}
+function autoEquity(){
+  let v=aw.cash;
+  (aw.open||[]).forEach(o=>{v+=o.tokens*(o.lastPrice!=null?o.lastPrice:o.entryFill)});
+  return v;
+}
+function autoTodayPnl(){
+  const eq=autoEquity();
+  if(!AUTO_RUN.dayAnchor||!sameLocalDay(AUTO_RUN.dayAnchor,Date.now())){AUTO_RUN.dayAnchor=Date.now();AUTO_RUN.dayEq=eq;autoSaveRun()}
+  return eq-AUTO_RUN.dayEq;
+}
+function sameLocalDay(a,b){const da=new Date(a),db=new Date(b);return da.getFullYear()===db.getFullYear()&&da.getMonth()===db.getMonth()&&da.getDate()===db.getDate()}
+function autoWinRate(){const c=aw.closed||[];if(!c.length)return null;const w=c.filter(x=>x.pnl>0).length;return w/c.length*100}
+function autoFeed(kind,sym,sub,amt){aw.feed=aw.feed||[];aw.feed.unshift({t:Date.now(),kind,sym,sub,amt:amt||''});if(aw.feed.length>80)aw.feed.length=80;autoSaveWallet()}
+function autoSetBrain(t){AUTO.brain=t||'';const el=$('#autoBrain');if(el)el.textContent='BRAIN · '+(t||'idle')}
+async function autoRugProbe(){
+  const url='https://api.rugcheck.xyz/v1/tokens/'+encodeURIComponent(USDC)+'/report/summary';
+  try{
+    const r=await fetch(url);
+    if(r.status===404){
+      AUTO.rugFailStreak=0;AUTO.rugDown=false;return true;
+    }
+    if(!r.ok){
+      if(autoRugIsOutage(null,r.status)){
+        AUTO.rugFailStreak++;
+        if(AUTO.rugFailStreak>=3){AUTO.rugDown=true;AUTO.rugRetryAt=Date.now()+30000}
+      }
+      return !AUTO.rugDown;
+    }
+    await r.json();
+    AUTO.rugFailStreak=0;AUTO.rugDown=false;
+    return true;
+  }catch(e){
+    if(autoRugIsOutage(e)){
+      AUTO.rugFailStreak++;
+      if(AUTO.rugFailStreak>=3){AUTO.rugDown=true;AUTO.rugRetryAt=Date.now()+30000}
+    }
+    return !AUTO.rugDown;
+  }
+}
+async function autoRugSummary(mint){
+  const hit=AUTO_CACHE.get('rug-'+mint);
+  if(hit&&Date.now()-hit.at<120000)return hit.rc;
+  const url='https://api.rugcheck.xyz/v1/tokens/'+encodeURIComponent(mint)+'/report/summary';
+  if(AUTO.rugDown&&Date.now()<AUTO.rugRetryAt)return null;
+  let rc=null;
+  try{
+    const r=await fetch(url);
+    if(r.status===404){AUTO_CACHE.set('rug-'+mint,{at:Date.now(),rc:null});return null}
+    if(!r.ok){
+      if(autoRugIsOutage(null,r.status)){
+        AUTO.rugFailStreak++;
+        if(AUTO.rugFailStreak>=3){AUTO.rugDown=true;AUTO.rugRetryAt=Date.now()+30000}
+      }
+      AUTO_CACHE.set('rug-'+mint,{at:Date.now(),rc:null});
+      return null;
+    }
+    try{rc=await r.json()}catch(parseErr){
+      AUTO_CACHE.set('rug-'+mint,{at:Date.now(),rc:null});
+      return null;
+    }
+    AUTO.rugFailStreak=0;AUTO.rugDown=false;
+  }catch(e){
+    if(autoRugIsOutage(e)){
+      AUTO.rugFailStreak++;
+      if(AUTO.rugFailStreak>=3){AUTO.rugDown=true;AUTO.rugRetryAt=Date.now()+30000}
+    }
+    AUTO_CACHE.set('rug-'+mint,{at:Date.now(),rc:null});
+    return null;
+  }
+  AUTO_CACHE.set('rug-'+mint,{at:Date.now(),rc});
+  return rc;
+}
+function autoEntryScore(pair,rc){
+  const P={};
+  const vol=pair.volume||{},tx=pair.txns||{},ch=pair.priceChange||{};
+  const v5=num(vol.m5)||0,v1=num(vol.h1)||0,avg1=v1/12,spike=avg1>0?v5/avg1:0;
+  P.vol=v5<300?0:spike>=3?20:spike>=2?14:spike>=1.3?6:0;
+  const b5=num(tx.m5&&tx.m5.buys)||0,s5=num(tx.m5&&tx.m5.sells)||0,n5=b5+s5,br=n5?b5/n5:0;
+  P.press=n5>=10?Math.max(0,Math.round((br-.5)*50)):0;
+  const avgT=n5?v5/n5:0;
+  P.whale=avgT>=800&&br>.55?15:avgT>=400&&br>.55?8:0;
+  const m5=num(ch.m5)||0;
+  P.trend=m5>40?-15:(m5>0&&m5<25)?20:(m5>=0?10:0);
+  const ageMs=pair.pairCreatedAt?Date.now()-pair.pairCreatedAt:999999999;
+  const ageH=ageMs/3600000;
+  const mc=num(pair.marketCap)||num(pair.fdv);
+  P.fresh=(ageH<6?10:ageH<24?7:ageH<72?3:0)+(mc&&mc<5e6?3:0);
+  const liq=num(pair.liquidity&&pair.liquidity.usd)||0;
+  P.liq=liq>=100000?10:liq>=40000?6:liq>=15000?3:0;
+  const rug=mccRugParsed(rc);
+  P.hold=rug&&!rug.dangerRisks.length&&rug.rugScore!=null&&rug.rugScore<40?12:rug&&!rug.dangerRisks.length?6:0;
+  const score=Math.max(0,Math.min(100,Object.values(P).reduce((a,b)=>a+b,0)));
+  return{score,parts:P,rugScore:rug.rugScore,spike,br};
+}
+function autoTx1h(pair){const t=pair.txns&&pair.txns.h1;return{b:num(t&&t.buys)||0,s:num(t&&t.sells)||0}}
+async function autoJupBuySell(mint,usdSize){
+  if(!(solUsd>0))return{ok:false,err:'no SOL price'};
+  try{
+    const lamBuy=Math.max(1,Math.round(usdSize/solUsd*1e9));
+    const q1='https://lite-api.jup.ag/swap/v1/quote?inputMint='+WSOL+'&outputMint='+encodeURIComponent(mint)+'&amount='+lamBuy+'&slippageBps=200';
+    const a=await autoFetchMarket(q1);
+    if(!a||!a.outAmount)return{ok:false,noBuy:true};
+    const buyImp=Math.abs(num(a.priceImpactPct)||0);
+    const q2='https://lite-api.jup.ag/swap/v1/quote?inputMint='+encodeURIComponent(mint)+'&outputMint='+WSOL+'&amount='+a.outAmount+'&slippageBps=200';
+    const b=await autoFetchMarket(q2);
+    if(!b||!b.outAmount)return{ok:false,noSell:true};
+    const rt=Number(b.outAmount)/lamBuy*100;
+    const sellImp=Math.abs(num(b.priceImpactPct)||0);
+    return{ok:rt>=75&&buyImp<=50,buyImp,sellImp,roundTrip:rt};
+  }catch(e){return{ok:false,err:e.message||'jup'}}
+}
+function autoHardBlock(mint,pair,rc,jup){
+  const rug=mccRugParsed(rc);
+  if(rug.mintAuthority)return'mint authority on';
+  if(rug.freezeAuthority)return'freeze authority on';
+  if(rug.dangerRisks.length)return rug.dangerRisks[0];
+  const liq=num(pair.liquidity&&pair.liquidity.usd);
+  const f=autoFilters;
+  if(f.liqMin!==''){const lo=num(f.liqMin);if(lo!=null&&(liq==null||liq<lo))return'liquidity under filter'}
+  const t=autoTx1h(pair);
+  if(t.b>25&&t.s===0)return'no sells in 1h';
+  const mc=num(pair.marketCap)||num(pair.fdv);
+  if(mc&&liq&&mc/liq>80)return'mcap vs liquidity';
+  if(!jup||jup.noBuy||jup.noSell||!jup.ok)return'Jupiter buy/sell test failed';
+  return '';
+}
+function autoRowFromScan(r){return r}
+async function autoScanCandidate(mint){
+  const row=await scanOne(mint);
+  const ds=await dexPairs(mint);
+  const pair=bestPair(ds,mint);
+  if(!pair)return null;
+  const rc=await autoRugSummary(mint);
+  const ent=autoEntryScore(pair,rc);
+  const rug=mccRugParsed(rc);
+  return Object.assign({},row,{mint,sym:(pair.baseToken&&pair.baseToken.symbol)||row.sym||short(mint),img:(pair.info&&pair.info.imageUrl)||'',pair,px:num(pair.priceUsd),liq:num(pair.liquidity&&pair.liquidity.usd),mc:num(pair.marketCap)||num(pair.fdv),vol5m:num(pair.volume&&pair.volume.m5),vol1h:num(pair.volume&&pair.volume.h1),vol6h:num(pair.volume&&pair.volume.h6),vol24h:num(pair.volume&&pair.volume.h24),age:pair.pairCreatedAt,lpLocked:row.lpLocked!=null?row.lpLocked:rug.lpLockedPct,entryScore:ent.score,entryParts:ent.parts,rugScore:rug.rugScore,rc,rugParsed:rug});
+}
+async function autoChainPx(mint){
+  if(cur&&cur.mint===mint&&(cur.lastPx>0))return{px:cur.lastPx,src:'Helius live',at:cur.lastAt||Date.now(),liq:mainLiq(cur)||0};
+  if(!heliusKey())return null;
+  const hit=AUTO.poolCache[mint];
+  if(hit&&Date.now()-hit.at<3500&&hit.px>0)return hit;
+  try{
+    const disc=await discover(mint);
+    const pools=await loadPools(disc.pools);
+    if(!pools.length)return null;
+    const stub={mint,pools,lastPx:0,mainPool:null};
+    pools.forEach(p=>poolCalc(p));
+    const px=aggPrice(stub);
+    if(!(px>0))return null;
+    const rec={px,src:'Helius pool',at:Date.now(),liq:mainLiq(stub)||0};
+    AUTO.poolCache[mint]=rec;
+    return rec;
+  }catch(e){return null}
+}
+async function autoMarkOpen(o){
+  const now=Date.now();
+  let px=o.lastPrice||o.entryFill,src=o.lastSrc||'—',markAt=o.priceAt||0;
+  const hadKey=!!heliusKey();
+  const chain=hadKey?await autoChainPx(o.mint):null;
+  let ds=null;
+  try{
+    const pairs=await dexPairs(o.mint),pair=bestPair(pairs,o.mint);
+    const p=num(pair&&pair.priceUsd);
+    if(p>0)ds={px:p,at:now,liq:num(pair.liquidity&&pair.liquidity.usd)||0};
+  }catch(e){}
+  if(chain&&chain.px>0){px=chain.px;src=chain.src;markAt=chain.at;AUTO.heliusUnavailable=false;if(chain.liq!=null)o.lastLiq=chain.liq}
+  else if(hadKey)AUTO.heliusUnavailable=true;
+  if(ds&&ds.px>0){
+    o.lastLiq=ds.liq??o.lastLiq;
+    if(!chain||!(chain.px>0)){px=ds.px;src='DexScreener';markAt=ds.at}
+  }
+  if(!hadKey)AUTO.heliusDelayed=true;
+  o.lastPrice=px;o.lastSrc=src;o.priceAt=markAt||(px>0?now:0);
+  o.stale=(o.priceAt||0)<=0||now-o.priceAt>=20000;
+  if(o.peakPrice==null||px>o.peakPrice)o.peakPrice=px;
+  return px;
+}
+function autoSellPaper(o,reason,px){
+  const cfg=autoCfg(),mark=px>0?px:(o.lastPrice||o.entryFill),liq=o.lastLiq||0;
+  const gross=o.tokens*mark;
+  const imp=o.entryImpact!=null?Math.min(95,o.entryImpact):ptImpact(gross,liq);
+  const after=gross*(1-imp/100);
+  const fee=after*(o.feePct!=null?o.feePct:autoFeePct(o.pairRef));
+  const proceeds=after-fee;
+  aw.cash+=proceeds;
+  const pnl=proceeds-o.costUSD,pct=o.costUSD>0?pnl/o.costUSD*100:0;
+  aw.open=(aw.open||[]).filter(x=>x.id!==o.id);
+  const rec={id:o.id,mint:o.mint,sym:o.sym,openedAt:o.openedAt,closedAt:Date.now(),entryPx:o.entryPx,entryFill:o.entryFill,exitPx:mark,costUSD:o.costUSD,proceeds,pnl,pnlPct:pct,reason};
+  aw.closed=aw.closed||[];aw.closed.unshift(rec);
+  autoSaveRun();
+  autoFeed(pnl>=0?'win':'loss',o.sym,reason+' '+pct.toFixed(1)+'%',gbp(pnl));
+  autoSetBrain('sold $'+o.sym+' '+(pct>=0?'+':'')+pct.toFixed(1)+'%');
+  autoSaveWallet();
+  return rec;
+}
+function autoManagePositions(){
+  const cfg=autoCfg(),now=Date.now();
+  (aw.open||[]).slice().forEach(o=>{
+    const px=o.lastPrice||o.entryFill;
+    const pct=(px/o.entryFill-1)*100;
+    if(pct>=cfg.bePct&&!o.be){o.be=true;o.stopPrice=o.entryFill;autoSetBrain('$'+o.sym+' stop → breakeven')}
+    const exitAt=cfg.tp;
+    let next=o.be?'breakeven stop':cfg.sl? 'stop -'+cfg.sl+'%':'stop';
+    o._nextExit=pct>=cfg.tp?'take profit +'+(cfg.tp)+'%':(o.be&&px<=o.entryFill)?'breakeven stop':(pct<=-cfg.sl)?'stop loss':(cfg.timeStopMin&&now-o.openedAt>cfg.timeStopMin*60000&&pct<5)?'time stop':next;
+    if(pct>=cfg.tp)autoSellPaper(o,'take profit',px);
+    else if(o.stopPrice!=null&&px<=o.stopPrice)autoSellPaper(o,o.be?'breakeven stop':'stop loss',px);
+    else if(pct<=-cfg.sl&&!o.be)autoSellPaper(o,'stop loss',px);
+    else if(cfg.timeStopMin>0&&now-o.openedAt>cfg.timeStopMin*60000&&pct<5)autoSellPaper(o,'time stop',px);
+  });
+}
+async function autoTryBuy(){
+  if(AUTO_RUN.mode!=='running'||AUTO_RUN.frozen)return;
+  if(AUTO.backoff&&Date.now()<AUTO.backoff)return;
+  if(AUTO.rugDown){
+    if(Date.now()<AUTO.rugRetryAt)return;
+    await autoRugProbe();
+    if(AUTO.rugDown)return;
+  }
+  const cfg=autoCfg();
+  if((aw.open||[]).length>=cfg.maxPos)return;
+  if(AUTO_RUN.sessionTrades>=cfg.maxTrades)return;
+  const dayPnlPct=aw.start>0?autoTodayPnl()/aw.start*100:0;
+  if(dayPnlPct<=-cfg.dailyKillPct){autoSetBrain('daily kill switch ('+dayPnlPct.toFixed(1)+'%)');return}
+  if(aw.cash<1)return;
+  let mints;try{mints=await scanMints()}catch(e){return}
+  const ranked=[];
+  for(const m of mints.slice(0,15)){
+    if((aw.open||[]).some(o=>o.mint===m))continue;
+    const last=(aw.closed||[]).find(x=>x.mint===m);
+    if(last&&Date.now()-last.closedAt<cfg.cooldownMin*60000)continue;
+    try{
+      const row=await autoScanCandidate(m);
+      if(!row||row.err)continue;
+      if(!scanPassesFilter(row,autoFilters))continue;
+      ranked.push(row);
+    }catch(e){}
+  }
+  ranked.sort((a,b)=>(b.entryScore||0)-(a.entryScore||0));
+  AUTO.bestCand=ranked[0]||null;
+  const pick=ranked[0];
+  if(!pick||(pick.entryScore||0)<(num(autoFilters.minEntry)||cfg.minEntry))return;
+  autoSetBrain('checking $'+pick.sym+' rug report…');
+  const jup=await autoJupBuySell(pick.mint,Math.min(20,aw.cash*cfg.sizePct/100));
+  const block=autoHardBlock(pick.mint,pick.pair,pick.rc,jup);
+  if(block){autoFeed('skip',pick.sym,block,'');autoSetBrain('skipped $'+pick.sym+': '+block);return}
+  if(AUTO_RUN.mode!=='running')return;
+  const size=Math.min(aw.cash,autoEquity()*cfg.sizePct/100);
+  if(size<0.5)return;
+  const feePct=autoFeePct(pick.pair);
+  const held=(aw.heldMints||[]).indexOf(pick.mint)>-1;
+  const fixed=ptFixedCost(!held);
+  const slip=jup.buyImp!=null?Math.min(50,jup.buyImp):1.5;
+  const px=pick.px,fill=px*(1+slip/100);
+  const fee=size*feePct,net=size-fee-fixed;
+  if(net<=0)return;
+  const tokens=net/fill;
+  aw.cash-=size;
+  const pos={id:'a'+Date.now().toString(36),mint:pick.mint,sym:pick.sym,img:pick.img,pairRef:pick.pair,entryParts:pick.entryParts,entryScore:pick.entryScore,openedAt:Date.now(),entryPx:px,entryFill:fill,entryImpact:slip,costUSD:size,feePct,feePaid:fee,fixedPaid:fixed,tokens,tokens0:tokens,lastPrice:px,lastLiq:pick.liq,peakPrice:px,stopPrice:fill*(1-cfg.sl/100),be:false,lastSrc:'—',_nextExit:'stop -'+cfg.sl+'%'};
+  aw.open=aw.open||[];aw.open.push(pos);
+  aw.heldMints=aw.heldMints||[];if(!held)aw.heldMints.push(pick.mint);
+  AUTO_RUN.sessionTrades++;autoSaveRun();
+  autoFeed('buy',pick.sym,'score '+pick.entryScore+' · jup slip '+slip.toFixed(2)+'%',usd(size));
+  autoSetBrain('bought $'+pick.sym);
+  autoSaveWallet();
+}
+async function autoTick(){
+  if(uiTab!=='auto'||document.hidden||AUTO_RUN.mode==='stopped'){clearTimeout(AUTO.timer);AUTO.timer=0;return}
+  if(AUTO.busy){autoSchedule(800);return}
+  const inBackoff=AUTO.backoff&&Date.now()<AUTO.backoff;
+  AUTO.busy=true;
+  try{
+    const opens=aw.open||[];
+    if(opens.length){const o=opens[AUTO.idx%opens.length];AUTO.idx++;await autoMarkOpen(o)}
+    if(AUTO_RUN.mode==='running'||AUTO_RUN.mode==='paused')autoManagePositions();
+    if(AUTO_RUN.mode==='running'&&!inBackoff)await autoTryBuy();
+    const eq=autoEquity();
+    aw.eq=aw.eq||[];aw.eq.push([Date.now(),eq]);
+    if(aw.eq.length>800)aw.eq=aw.eq.slice(-500);
+    if(eq>aw.peak)aw.peak=eq;
+    autoSaveWallet();
+  }catch(e){}
+  finally{AUTO.busy=false;renderAuto()}
+  autoSchedule(AUTO_RUN.mode==='stopped'?8000:(inBackoff?2000:(AUTO_RUN.mode==='running'?3500:5000)));
+}
+function autoSchedule(ms){clearTimeout(AUTO.timer);if(uiTab==='auto'&&AUTO_RUN.mode!=='stopped')AUTO.timer=setTimeout(autoTick,ms)}
+function autoTabOpen(on){
+  clearTimeout(AUTO.timer);
+  AUTO.timer=0;
+  if(on){renderAuto();if(AUTO_RUN.mode!=='stopped'&&!document.hidden)autoSchedule(500)}
+}
+function autoStart(){
+  AUTO_RUN.mode='running';AUTO_RUN.frozen=false;AUTO_RUN.since=Date.now();AUTO_RUN.sessionTrades=0;autoSaveRun();autoSchedule(300);renderAuto();
+}
+function autoPause(){if(AUTO_RUN.mode!=='running')return;AUTO_RUN.mode='paused';autoSaveRun();autoSchedule(5000);renderAuto()}
+function autoStop(){
+  if(AUTO_RUN.mode==='stopped')return;
+  AUTO_RUN.mode='stopped';clearTimeout(AUTO.timer);autoSaveRun();
+  const closeAll=confirm('Close all positions now?');
+  if(closeAll){
+  (aw.open||[]).slice().forEach(o=>autoSellPaper(o,'stop close',o.lastPrice||o.entryFill));
+    AUTO_RUN.frozen=false;
+  }else{AUTO_RUN.frozen=true}
+  autoSaveRun();renderAuto();
+}
+function autoResetWallet(){
+  const now=Date.now();
+  if(now-AUTO.resetArm>4000){AUTO.resetArm=now;const b=$('#autoReset');if(b)b.textContent='Tap again to reset';setTimeout(()=>{const b2=$('#autoReset');if(b2)b2.textContent='Reset auto wallet'},4000);return}
+  const start=aw.start||100;
+  aw=autoMigrate({start,cash:start,peak:start});AUTO.resetArm=0;AUTO_RUN.sessionTrades=0;autoSaveWallet();autoSaveRun();renderAuto();
+}
+function autoExportCsv(){
+  const pad=n=>String(n).padStart(2,'0'),escCsv=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const head=['time','status','symbol','mint','cost','proceeds','entry','exit','pnl','pnl %','reason'];
+  const rows=[];
+  (aw.open||[]).forEach(o=>{const t=new Date(o.openedAt);rows.push([t.toISOString(),'open',o.sym,o.mint,o.costUSD,'',o.entryFill,'','','',o._nextExit||''].map(escCsv).join(','))});
+  (aw.closed||[]).forEach(r=>{rows.push([new Date(r.closedAt).toISOString(),'closed',r.sym,r.mint,r.costUSD,r.proceeds,r.entryFill,r.exitPx,r.pnl,r.pnlPct,r.reason].map(escCsv).join(','))});
+  if(!rows.length){alert('Nothing to export');return}
+  aiDownloadFile('auto-mcc-'+Date.now()+'.csv',head.map(escCsv).join(',')+'\n'+rows.join('\n')+'\n');
+}
+function autoPartsHtml(parts){if(!parts)return '';return Object.keys(parts).map(k=>`<div>${esc(k)}: <b>${parts[k]}</b></div>`).join('')}
+function renderAuto(){
+  if(!$('#autoPane'))return;
+  const cfg=autoCfg(),eq=autoEquity(),mode=AUTO_RUN.mode;
+  const pill=$('#autoPill');
+  if(pill){pill.className='autoPill '+(mode==='running'?'run':mode==='paused'?'pause':'stop');pill.textContent=mode==='running'?'Running':mode==='paused'?'Paused':'Stopped'}
+  const rf=$('#autoRunFor');if(rf)rf.textContent=mode!=='stopped'&&AUTO_RUN.since?'running for '+autoDur(Date.now()-AUTO_RUN.since):'';
+  const ps=$('#autoPause');if(ps){ps.disabled=mode!=='running';ps.textContent='Pause'}
+  const st=$('#autoStop');if(st)st.disabled=mode==='stopped';
+  const ss=$('#autoStart');if(ss){ss.textContent=mode==='paused'?'Resume':'Start';ss.disabled=mode==='running'}
+  const hn=$('#autoHeliusNote');
+  if(hn){
+  if(!heliusKey())hn.textContent='no Helius key, prices delayed';
+  else if(AUTO.heliusUnavailable)hn.textContent='Helius price unavailable';
+  else hn.textContent='';
+  }
+  const ban=$('#autoBanner');
+  if(ban){
+    let show=false,msg='',warn=false;
+    if(AUTO.dsDown){show=true;msg='DexScreener is not answering — discovery may stall.'}
+    if(AUTO.rugDown){show=true;warn=true;msg=(msg?msg+' ':'')+'RugCheck is down — auto-buy is OFF.'}
+    ban.className='autoBanner'+(show?' on':'')+(warn?' warn':'');
+    ban.textContent=msg;
+  }
+  $('#autoEqBig').textContent=usd(eq)+' ('+gbp(eq)+')';
+  const dayPn=autoTodayPnl();
+  $('#autoEqSub').textContent='Today '+gbp(dayPn)+' · start '+Number(aw.start).toFixed(2)+' USDC ('+gbp(aw.start)+') · cash '+usd(aw.cash);
+  const wr=autoWinRate();
+  const kv=$('#autoKv');
+  if(kv)kv.innerHTML=[['Open',String((aw.open||[]).length)+'/'+cfg.maxPos],['Session trades',String(AUTO_RUN.sessionTrades)+'/'+cfg.maxTrades],['Realised P&L',gbp((aw.closed||[]).reduce((s,x)=>s+(x.pnl||0),0))],['Win rate',wr==null?'—':wr.toFixed(0)+'%']].map(c=>`<div><div class="k">${c[0]}</div><div class="v">${esc(c[1])}</div></div>`).join('');
+  const svg=$('#autoEqChart');
+  if(svg&&svg.clientWidth){
+    const W=svg.clientWidth,H=svg.clientHeight||72,pts=aw.eq&&aw.eq.length?aw.eq.concat([[Date.now(),eq]]):[[Date.now(),aw.start],[Date.now(),eq]];
+    const t0=pts[0][0],t1=Math.max(t0+1,pts[pts.length-1][0]);
+    let lo=Math.min(aw.start,...pts.map(p=>p[1])),hi=Math.max(aw.start,...pts.map(p=>p[1]));
+    const pad=(hi-lo)*.15||1;lo-=pad;hi+=pad;
+    const X=t=>(t-t0)/(t1-t0)*(W-8),Y=v=>H-4-(v-lo)/(hi-lo)*(H-8);
+    const d=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('');
+    const col=eq>=aw.start?'#00e676':'#ff1f3d';
+    svg.innerHTML=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${X(pts[pts.length-1][0])}" cy="${Y(pts[pts.length-1][1])}" r="3" fill="${col}"/>`;
+  }
+  const cards=$('#autoCards');let ch='';
+  (aw.open||[]).forEach((o,i)=>{
+    const px=o.lastPrice||o.entryFill,pct=(px/o.entryFill-1)*100,val=o.tokens*px,pnl=val-o.costUSD,cls=pnl>=0?'up':'down';
+    const scTip=o.entryScore!=null?` <span class="autoScoreTip" tabindex="0">score ${o.entryScore}<span class="autoScorePop">${autoPartsHtml(o.entryParts)}</span></span>`:'';
+    ch+=`<motionless class="autoCard held"><div class="r1">${autoIcon(o.img,o.sym)}<span>$${esc(o.sym)}${scTip}</span><em class="${cls}">${pct>=0?'+':''}${pct.toFixed(1)}%</em></div>
+    <div class="r2"><span>entry ${price(o.entryFill)} · now ${price(px)}</span><span class="${cls}">${gbp(pnl)}</span></div>
+    <div class="r2"><span>${esc(o.lastSrc||'—')}${o.stale?' · price stale':''}</span><span>next: ${esc(o._nextExit||'—')}</span></div>
+    <button type="button" class="ghost" data-asell="${i}" style="margin-top:8px;width:100%">Sell now</button></motionless>`;
+  });
+  for(let i=(aw.open||[]).length;i<cfg.maxPos;i++){
+    const bc=AUTO.bestCand;
+    const bestTxt=bc&&i===(aw.open||[]).length?`<br>best now $${esc(bc.sym)} <span class="autoScoreTip" tabindex="0">score ${bc.entryScore}/${num(autoFilters.minEntry)||cfg.minEntry}<span class="autoScorePop">${autoPartsHtml(bc.entryParts)}</span></span>`:'';
+    ch+=`<div class="autoFree">free slot · ${AUTO_RUN.mode==='running'?'scanning':'idle'}${bestTxt}</div>`;
+  }
+  if(cards){cards.innerHTML=ch.replace(/<motionless/g,'<div').replace(/<\/motionless>/g,'</div>');
+    cards.querySelectorAll('[data-asell]').forEach(btn=>{btn.onclick=()=>{const o=aw.open[+btn.dataset.asell];if(o)autoSellPaper(o,'manual',o.lastPrice||o.entryFill);renderAuto()}});
+  }
+  const lt=$('#autoLogTbl');
+  if(lt){
+    let h='<tr><th>Time</th><th>Coin</th><th>Side</th><th>P&L</th><th>Reason</th></tr>';
+    (aw.closed||[]).slice(0,40).forEach(r=>{const cls=r.pnl>=0?'up':'down';h+=`<tr><td>${clock(r.closedAt)}</td><td>${esc(r.sym)}</td><td>sell</td><td class="${cls}">${gbp(r.pnl)} (${(r.pnlPct>=0?'+':'')+r.pnlPct.toFixed(1)}%)</td><td class="sub">${esc(r.reason)}</td></tr>`});
+    (aw.open||[]).forEach(o=>{h+=`<tr><td>${clock(o.openedAt)}</td><td>${esc(o.sym)}</td><td>buy</td><td>—</td><td class="sub">open · ${usd(o.costUSD)}</td></tr>`});
+    if(!(aw.open||[]).length&&!(aw.closed||[]).length)h+='<tr><td colspan="5" class="sub">No trades yet.</td></tr>';
+    lt.innerHTML=h;
+  }
+  const feed=$('#autoFeed');
+  if(feed)feed.innerHTML=(aw.feed||[]).length?(aw.feed||[]).map(f=>{const lab={buy:'BUY',win:'WIN',loss:'LOSS',skip:'SKIP'}[f.kind]||f.kind;
+    return `<div class="autoFi"><div>${lab}</div><div><b>$${esc(f.sym)}</b><small>${esc(f.sub)}</small></div><div>${esc(f.amt||'')}</div></div>`}).join(''):'<div class="sub" style="padding:12px">No activity yet.</div>';
+  if($('#autoBrain')&&!AUTO.brain)$('#autoBrain').textContent='BRAIN · '+(AUTO_RUN.mode==='stopped'?'stopped':AUTO_RUN.frozen?'positions frozen':'watching');
+}
+function autoBindSettings(){
+  const root=$('#autoSettingsRoot');if(!root||root.dataset.bound)return;
+  root.dataset.bound='1';
+  const cfg=autoCfg();
+  root.innerHTML=`<div class="ptgrid3">
+    <label class="hzrow">Max open coins<input id="afMaxPos" type="number" min="1" max="10" value="${cfg.maxPos}"></label>
+    <label class="hzrow">Max trades / session<input id="afMaxTr" type="number" min="1" value="${cfg.maxTrades}"></label>
+    <label class="hzrow">Size per trade (% wallet)<input id="afSize" type="number" min="1" max="100" value="${cfg.sizePct}"></label>
+    <label class="hzrow">Take profit %<input id="afTp" type="number" value="${cfg.tp}"></label>
+    <label class="hzrow">Stop loss %<input id="afSl" type="number" value="${cfg.sl}"></label>
+    <label class="hzrow">Breakeven at +%<input id="afBe" type="number" value="${cfg.bePct}"></label>
+    <label class="hzrow">Time stop (min, if under +5%)<input id="afTime" type="number" value="${cfg.timeStopMin}"></label>
+    <label class="hzrow">Re-buy cooldown (min)<input id="afCd" type="number" value="${cfg.cooldownMin}"></label>
+    <label class="hzrow">Daily kill (% down today)<input id="afKill" type="number" value="${cfg.dailyKillPct}"></label>
+    <label class="hzrow">Max rug score<input id="afMaxRug" type="number" value="${autoFilters.maxRug||cfg.maxRug}"></label>
+    <label class="hzrow">Min entry score<input id="afMinE" type="number" value="${autoFilters.minEntry||cfg.minEntry}"></label>
+  </div>
+  <div id="autoFilterBar" class="scanFilterBar" style="margin-top:10px"><div class="scanFilterGrid">
+    <label class="scanFilt">MCAP (USD)<span class="scanFiltRow"><input id="afMcapMin" type="text" placeholder="min"><input id="afMcapMax" type="text" placeholder="max"></span></label>
+    <label class="scanFilt">Volume<span class="scanFiltRow"><input id="afVolMin" type="text" placeholder="min"><input id="afVolMax" type="text" placeholder="max"><select id="afVolWin"><option value="m5">5m</option><option value="h1">1h</option><option value="h24" selected>24h</option></select></span></label>
+    <label class="scanFilt">Liquidity<span class="scanFiltRow"><input id="afLiqMin" type="text" placeholder="min"><input id="afLiqMax" type="text" placeholder="max"></span></label>
+    <label class="scanFilt">Age<span class="scanFiltRow"><input id="afAgeMin" type="text" placeholder="min"><input id="afAgeMax" type="text" placeholder="max"><select id="afAgeUnit"><option value="m">min</option><option value="h">hours</option></select></span></label>
+    <label class="scanFilt scanFiltLp">LP locked % min<span class="scanFiltRow"><input id="afLpMin" type="text" placeholder="min"></span></label>
+  </div><label class="chk"><input id="afHideLp" type="checkbox"> Hide unknown LP lock</label></div>`;
+  const set=(id,v)=>{const el=$(id);if(el)el.value=v==null?'':v};
+  set('#afMcapMin',autoFilters.mcapMin);set('#afMcapMax',autoFilters.mcapMax);set('#afVolMin',autoFilters.volMin);set('#afVolMax',autoFilters.volMax);
+  if($('#afVolWin'))$('#afVolWin').value=autoFilters.volWin||'h24';
+  set('#afLiqMin',autoFilters.liqMin);set('#afLiqMax',autoFilters.liqMax);set('#afAgeMin',autoFilters.ageMin);set('#afAgeMax',autoFilters.ageMax);
+  if($('#afAgeUnit'))$('#afAgeUnit').value=autoFilters.ageUnit==='h'?'h':'m';
+  set('#afLpMin',autoFilters.lpMin);if($('#afHideLp'))$('#afHideLp').checked=!!autoFilters.hideUnknownLp;
+  const saveAll=()=>{
+    autoSaveCfg({maxPos:autoInpNum($('#afMaxPos'),AUTO_DEF_CFG.maxPos)??AUTO_DEF_CFG.maxPos,maxTrades:autoInpNum($('#afMaxTr'),AUTO_DEF_CFG.maxTrades)??AUTO_DEF_CFG.maxTrades,sizePct:autoInpNum($('#afSize'),AUTO_DEF_CFG.sizePct)??AUTO_DEF_CFG.sizePct,tp:autoInpNum($('#afTp'),AUTO_DEF_CFG.tp)??AUTO_DEF_CFG.tp,sl:autoInpNum($('#afSl'),AUTO_DEF_CFG.sl)??AUTO_DEF_CFG.sl,bePct:autoInpNum($('#afBe'),AUTO_DEF_CFG.bePct)??AUTO_DEF_CFG.bePct,timeStopMin:autoInpNum($('#afTime'),AUTO_DEF_CFG.timeStopMin)??AUTO_DEF_CFG.timeStopMin,cooldownMin:autoInpNum($('#afCd'),AUTO_DEF_CFG.cooldownMin)??AUTO_DEF_CFG.cooldownMin,dailyKillPct:autoInpNum($('#afKill'),AUTO_DEF_CFG.dailyKillPct)??AUTO_DEF_CFG.dailyKillPct,maxRug:autoInpNum($('#afMaxRug'),AUTO_DEF_CFG.maxRug)??AUTO_DEF_CFG.maxRug,minEntry:autoInpNum($('#afMinE'),AUTO_DEF_CFG.minEntry)??AUTO_DEF_CFG.minEntry});
+    autoFilters.mcapMin=$('#afMcapMin').value.trim();autoFilters.mcapMax=$('#afMcapMax').value.trim();
+    autoFilters.volMin=$('#afVolMin').value.trim();autoFilters.volMax=$('#afVolMax').value.trim();autoFilters.volWin=$('#afVolWin').value;
+    autoFilters.liqMin=$('#afLiqMin').value.trim();autoFilters.liqMax=$('#afLiqMax').value.trim();
+    autoFilters.ageMin=$('#afAgeMin').value.trim();autoFilters.ageMax=$('#afAgeMax').value.trim();autoFilters.ageUnit=$('#afAgeUnit').value;
+    autoFilters.lpMin=$('#afLpMin').value.trim();autoFilters.hideUnknownLp=!!$('#afHideLp').checked;
+    autoFilters.maxRug=$('#afMaxRug').value;autoFilters.minEntry=$('#afMinE').value;
+    autoSaveFilters();
+  };
+  root.querySelectorAll('input,select').forEach(el=>{el.addEventListener('change',saveAll);el.addEventListener('input',saveAll)});
+}
+function bindAuto(){
+  autoBindSettings();
+  const a=$('#autoStart'),p=$('#autoPause'),s=$('#autoStop'),r=$('#autoReset'),e=$('#autoExport');
+  if(a)a.onclick=()=>{if(AUTO_RUN.mode==='paused'){AUTO_RUN.mode='running';autoSaveRun();autoSchedule(300)}else if(AUTO_RUN.mode==='stopped')autoStart();renderAuto()};
+  if(p)p.onclick=()=>{if(AUTO_RUN.mode==='running')autoPause()};
+  if(s)s.onclick=autoStop;
+  if(r)r.onclick=autoResetWallet;
+  if(e)e.onclick=autoExportCsv;
+  document.addEventListener('visibilitychange',()=>{if(uiTab==='auto'){if(document.hidden)clearTimeout(AUTO.timer);else if(AUTO_RUN.mode!=='stopped')autoSchedule(200)}});
+  renderAuto();
+}
 let uiTab=store('mcc_tab')||'anal';
 function showTab(name){
-  uiTab=(name==='paper'||name==='scan'||name==='sess')?name:'anal';
+  uiTab=(name==='paper'||name==='scan'||name==='sess'||name==='auto')?name:'anal';
   store('mcc_tab',uiTab);
   document.body.classList.toggle('tab-paper',uiTab==='paper');
   document.body.classList.toggle('tab-scan',uiTab==='scan');
   document.body.classList.toggle('tab-session',uiTab==='sess');
-  ['anal','paper','scan','sess'].forEach(id=>{
-    const el=$('#tab'+(id==='anal'?'Anal':id==='paper'?'Paper':id==='scan'?'Scan':'Sess'));
+  document.body.classList.toggle('tab-auto',uiTab==='auto');
+  ['anal','paper','scan','sess','auto'].forEach(id=>{
+    const el=$('#tab'+(id==='anal'?'Anal':id==='paper'?'Paper':id==='scan'?'Scan':id==='sess'?'Sess':'Auto'));
     if(el){const on=uiTab===id;el.classList.toggle('on',on);el.setAttribute('aria-selected',on?'true':'false')}
   });
   scanTabOpen(uiTab==='scan');
+  autoTabOpen(uiTab==='auto');
   if(uiTab==='paper')renderPt();
   if(uiTab==='sess')renderSession();
+  if(uiTab==='auto')renderAuto();
   if(cur&&uiTab==='anal')requestAnimationFrame(drawChart);
 }
 function bindTabs(){
@@ -2296,7 +2897,9 @@ function bindTabs(){
   $('#tabPaper')&&($('#tabPaper').onclick=()=>showTab('paper'));
   $('#tabScan')&&($('#tabScan').onclick=()=>showTab('scan'));
   $('#tabSess')&&($('#tabSess').onclick=()=>showTab('sess'));
+  $('#tabAuto')&&($('#tabAuto').onclick=()=>showTab('auto'));
   bindSession();
+  bindAuto();
   showTab(uiTab);
 }
 function render(){
